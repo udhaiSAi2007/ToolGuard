@@ -1,0 +1,45 @@
+import { notFound } from 'next/navigation'
+import { Brand } from '../../Ui'
+const info: Record<string, string[]> = {
+  privacy: [
+    'Privacy Policy',
+    'The local development instance stores account details, session records, legal consent, conversations, settings and security activity on this computer. The workspace owner controls access. Use only synthetic test data.',
+    'Demo history is held in memory. Signed-in workspace history is kept until deletion. Clearing chats preserves separate security evidence. Extracted upload text is stored privately with a one-hour validity window. File cleanup may wait for subsequent activity.',
+    'Use Settings → Privacy to export data, clear chats or delete an account. Backups and local Mailpit messages require separate removal by the local operator. No automatic cloud backup is configured.',
+    'The simulator uses local adapters. Google and external SMTP require separate setup. Review any configured provider before sending data. No tracking or advertising SDK is installed.',
+  ],
+  terms: [
+    'Terms of Service',
+    'Use this local development instance only for authorized testing with synthetic data. Do not submit private documents, credentials or live customer records.',
+    'Demo actions affect only synthetic fixtures. Risk scores represent configured rules. Review the original request and evidence independently before relying on any decision.',
+    'This preview does not provide security guarantees or production services. The owner must supply business identity, contact details, applicable age restrictions and jurisdiction before public release.',
+  ],
+  cookies: [
+    'Cookie Policy',
+    'The sandbox uses an HTTP-only cookie to keep its simulated workspace separate. It expires after eight hours. Account sign-in uses session cookies and may use temporary verification or OAuth cookies.',
+    'No optional analytics, marketing or advertising cookies are enabled. End the demo or sign out to clear the active session. Browser controls can block cookies, which will prevent sign-in.',
+  ],
+  refunds: [
+    'Refund Policy',
+    'The local preview does not collect payments or sell subscriptions. Budget amounts represent simulated usage only. There is no charge to refund.',
+    'Before any paid launch, the owner must publish pricing, billing details and the applicable refund and cancellation process.',
+  ],
+}
+export default async function Page({ params }: { params: Promise<{ info: string }> }) {
+  const key = (await params).info
+  if (!Object.hasOwn(info, key)) notFound()
+  const [name, ...copy] = info[key]
+  return (
+    <main className="legal stack">
+      <Brand />
+      <section className="panel block stack">
+        <small>Version 1.0 · Draft for owner review before release</small>
+        <h1>{name}</h1>
+        {copy.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+        <a href="/">Return to ToolGuard</a>
+      </section>
+    </main>
+  )
+}
