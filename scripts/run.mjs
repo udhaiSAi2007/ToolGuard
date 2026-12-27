@@ -136,6 +136,7 @@ if (['start', 'demo', 'dev'].includes(mode)) {
     if (stat.mtimeMs >= started) stop(0)
   })
 }
+if (mode === 'build' && env.VERCEL === '1') await (await import('./production.mjs')).prepareProduction()
 if (mode === 'build') stop(await run(next, 'build', 'apps/web', '--webpack'))
 if (mode === 'e2e') {
   if (!existsSync('apps/web/.next/BUILD_ID')) stopWithMessage('Run npm run build before browser tests.')

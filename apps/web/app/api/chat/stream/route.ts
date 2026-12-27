@@ -33,10 +33,13 @@ export async function POST(request: Request) {
   const input = await request.json().catch(() => null)
   if (input && typeof input === 'object' && 'model' in input) {
     try {
-      return await localStream(request, input)
+      const generated = await localStream(request, input)
+      if (generated) return generated
+      // Explicit actions and documents are processed only by the policy engine.
+      delete input.model
     } catch (e) {
       return error(
-        e instanceof UploadError ? e.message : 'Unable to open the current workspace for local inference.',
+        e instanceof UploadError ? e.message : 'Unable to open the current workspace for AI chat.',
         503,
       )
     }

@@ -34,7 +34,7 @@ import { Review } from './Review'
 import Chat from './Chat'
 import { Manage, Monitor, Usage } from './Manage'
 import SettingsView from './Settings'
-import { browserDemo } from './mode'
+import { browserDemo, hosted, inBrowserDemo } from './mode'
 const pages = [
   ['Overview', LayoutGrid, 'Monitor the decisions your agents make.'],
   ['Review Desk', ClipboardCheck, 'Review and resolve tool requests from your AI agents.'],
@@ -50,7 +50,7 @@ const pages = [
 ] as const
 const desk = 'Review Desk'
 async function post(body: Command | { type: 'demo' | 'me' | 'exit' }) {
-  if (browserDemo) {
+  if (inBrowserDemo()) {
     const demo = await import('./browser-demo')
     if (body.type === 'exit') return demo.endDemo()
     if (body.type === 'demo') return
@@ -220,7 +220,13 @@ function Shell({
               </span>
               <span className="stack">
                 <b>{user.demo ? 'Acme Studio' : 'My workspace'}</b>{' '}
-                <small>{browserDemo ? 'Resets on refresh' : user.demo ? 'Demo workspace' : 'Personal workspace'}</small>
+                <small>
+                  {browserDemo || (hosted && user.demo)
+                    ? 'Resets on refresh'
+                    : user.demo
+                      ? 'Demo workspace'
+                      : 'Personal workspace'}
+                </small>
               </span>
               <ChevronsUpDown size={15} />
             </>
@@ -517,7 +523,8 @@ export default function Desk({ demo = false }: { demo?: boolean }) {
       } catch {
         if (!stop) connect(false)
       }
-      if (!stop) timeout = setTimeout(() => poll(!ready), 5000)
+      if (!stop)
+        timeout = setTimeout(() => poll(!ready), hosted && !demo ? (document.hidden ? 60000 : 15000) : 5000)
     }
     void poll(true)
     return () => {
@@ -533,7 +540,7 @@ export default function Desk({ demo = false }: { demo?: boolean }) {
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
       })
-    await post({ type: 'exit' })
+    if (!hosted || user?.demo) await post({ type: 'exit' })
     location.assign('/')
   }
   useEffect(() => {
@@ -552,7 +559,13 @@ export default function Desk({ demo = false }: { demo?: boolean }) {
           </>
         ) : (
           <>
-            <p>{browserDemo ? 'Could not start the browser demo. Reload to try again.' : 'The workspace could not connect. Check the local gateway.'}</p>
+            <p>
+              {hosted && !demo
+                ? 'Could not open your workspace. Try signing in again.'
+                : browserDemo
+                  ? 'Could not start the browser demo. Reload to try again.'
+                  : 'The workspace could not connect. Check the local gateway.'}
+            </p>
             <button className="btn" onClick={() => location.reload()}>
               Retry
             </button>

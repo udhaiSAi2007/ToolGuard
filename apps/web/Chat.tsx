@@ -58,6 +58,7 @@ import type {
 import { operations } from '../../packages/core/operations'
 import {
   isLocalModel,
+  gatewayModel,
   localModels,
   modelName,
   type SelectedModel,
@@ -65,7 +66,7 @@ import {
 } from '../../packages/core/models'
 import { tools } from '../../packages/core/types'
 import type { UploadRecord } from '../../packages/uploads/storage'
-import { browserDemo } from './mode'
+import { browserDemo as demoOnly, hosted, inBrowserDemo } from './mode'
 import { AgentIcon, Magnetic, Menu, Modal, Tabs, ToolIcon, ago, useApp, type Go, type Run } from './Ui'
 import './chat.css'
 
@@ -405,7 +406,7 @@ async function streamReply(
   begin: (chatId: string, messageId: string, state: WorkspaceState) => void,
   update: (text: string) => void,
 ) {
-  if (browserDemo) {
+  if (inBrowserDemo()) {
     const { workspace } = await import('./browser-demo')
     signal.throwIfAborted()
     const { chatId, message, snapshot } = workspace().reply(command)
@@ -416,7 +417,7 @@ async function streamReply(
       signal.throwIfAborted()
       text += part
       update(text)
-      await new Promise(resolve => setTimeout(resolve, 24))
+      await new Promise((resolve) => setTimeout(resolve, 24))
     }
     return
   }
@@ -453,7 +454,9 @@ async function streamReply(
 }
 
 export default function Chat({ state, run, go, initialId, refresh }: Props) {
-  const { online, toast } = useApp()
+  const { online, toast, user } = useApp()
+  const browserDemo = demoOnly || (hosted && user.demo)
+  const cloud = hosted && !user.demo
   const { agents, chats, preferences } = state
   const [current, setCurrent] = useState(tools.some((t) => t === initialId) ? '' : initialId || '')
   const [modal, show] = useState<Mode>(null)
@@ -473,10 +476,10 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
   const [generated, display] = useState('')
   const [inference, setInference] = useState<SelectedModel>('demo')
   const [model, selectModel] = useState<SelectedModel>(
-    isLocalModel(preferences.model) ? preferences.model : 'demo',
+    cloud ? gatewayModel : isLocalModel(preferences.model) ? preferences.model : 'demo',
   )
   const [status, setStatus] = useState<ModelStatus>()
-  const modelAvailable = model === 'demo' || status?.installed.includes(model)
+  const modelAvailable = model === 'demo' || model === gatewayModel || status?.installed.includes(model)
   const checkModels = async () => {
     try {
       const r = await fetch('/api/chat/models', {
@@ -492,7 +495,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
     }
   }
   useEffect(() => {
-    if (browserDemo) return
+    if (hosted || demoOnly) return
     void checkModels()
     const timer = setInterval(() => {
       if (!document.hidden) void checkModels()
@@ -611,7 +614,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
     }
   }
   async function uploadFile(file?: File) {
-    if (browserDemo) return warn('File uploads are available in the local app only.')
+    if (browserDemo) return warn('File uploads require a signed-in workspace.')
     if (!file || blocked || transferRef.current) return
     if (upload) {
       warn('Remove the current attachment before adding another.')
@@ -648,7 +651,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
     }
     const origin = chat?.messages.find((m) => m.id === retryId)
     const provider = retryId ? (origin?.generation?.model ?? 'demo') : model
-    const local = isLocalModel(provider)
+    const local = isLocalModel(provider) || provider === gatewayModel
     setInference(provider)
     display('')
     const base = retryId
@@ -699,7 +702,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
       if (controller.signal.aborted)
         warn(
           local
-            ? 'Local generation stopped. Completed gateway decisions remain in the audit log.'
+            ? 'Generation stopped. Completed gateway decisions remain in the audit log.'
             : 'Response stopped. The security decision is preserved in the audit log.',
         )
       else
@@ -841,7 +844,9 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
       <p>
         {model === 'demo'
           ? 'Try a simulated task and see how ToolGuard checks each action.'
-          : 'Chat on this computer in English or Tamil. Tool actions are simulated.'}
+          : cloud
+            ? 'Ask a question or attach a file for inspection. Tool actions are simulated.'
+            : 'Chat on this computer in English or Tamil. Tool actions are simulated.'}
       </p>
       <div className="tg-samples">{samples.slice(0, 4).map((item) => sampleButton(item))}</div>
       <div className="row wrap">
@@ -942,69 +947,75 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                 </>
               )}
             </Menu>
-            {browserDemo ? <small>Scripted demo</small> : <Menu
-              label={modelName(model) + ' · Select model'}
-              cls="tg-model row"
-              button={
-                <>
-                  <Bot size={15} />
-                  <span>
-                    {model === 'demo' ? (
-                      <>
-                        Demo<span className="tg-model-more"> model</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="tg-model-more">Qwen3 </span>
-                        {model.slice(6).toUpperCase()}
-                      </>
-                    )}
-                  </span>
-                  <ChevronDown size={13} />
-                </>
-              }
-            >
-              {(close) => (
-                <>
-                  <small>
-                    {status?.online
-                      ? 'Ollama · Local connection'
-                      : status
-                        ? 'Ollama · Offline'
-                        : 'Checking Ollama…'}
-                  </small>
-                  {(['demo', ...localModels] as const).map((id) => {
-                    const available = id === 'demo' || status?.installed.includes(id)
-                    return (
-                      <button
-                        key={id}
-                        disabled={!available || blocked}
-                        onClick={() => {
-                          selectModel(id)
-                          warn('')
-                          close()
-                          void run({ type: 'preferences', values: { model: id } }).catch(() =>
-                            toast('Selection applies to this tab only.'),
-                          )
-                        }}
-                      >
-                        {model === id ? <Check size={15} /> : <Bot size={15} />}
-                        {id === 'demo' ? 'Demo · Scripted' : modelName(id)}
-                        {id !== 'demo' && (
-                          <small>
-                            {available ? 'Installed' : status?.online ? 'Not installed' : 'Unavailable'}
-                          </small>
-                        )}
-                      </button>
-                    )
-                  })}
-                  <button onClick={() => void checkModels()}>
-                    <RefreshCw size={15} />
-                    Refresh models
-                  </button>
-                </>
-              )}
-            </Menu>}
+            {browserDemo ? (
+              <small>Scripted demo</small>
+            ) : cloud ? (
+              <small>Mercury 3 · AI Gateway</small>
+            ) : (
+              <Menu
+                label={modelName(model) + ' · Select model'}
+                cls="tg-model row"
+                button={
+                  <>
+                    <Bot size={15} />
+                    <span>
+                      {model === 'demo' ? (
+                        <>
+                          Demo<span className="tg-model-more"> model</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="tg-model-more">Qwen3 </span>
+                          {model.slice(6).toUpperCase()}
+                        </>
+                      )}
+                    </span>
+                    <ChevronDown size={13} />
+                  </>
+                }
+              >
+                {(close) => (
+                  <>
+                    <small>
+                      {status?.online
+                        ? 'Ollama · Local connection'
+                        : status
+                          ? 'Ollama · Offline'
+                          : 'Checking Ollama…'}
+                    </small>
+                    {(['demo', ...localModels] as const).map((id) => {
+                      const available = id === 'demo' || status?.installed.includes(id)
+                      return (
+                        <button
+                          key={id}
+                          disabled={!available || blocked}
+                          onClick={() => {
+                            selectModel(id)
+                            warn('')
+                            close()
+                            void run({ type: 'preferences', values: { model: id } }).catch(() =>
+                              toast('Selection applies to this tab only.'),
+                            )
+                          }}
+                        >
+                          {model === id ? <Check size={15} /> : <Bot size={15} />}
+                          {id === 'demo' ? 'Demo · Scripted' : modelName(id)}
+                          {id !== 'demo' && (
+                            <small>
+                              {available ? 'Installed' : status?.online ? 'Not installed' : 'Unavailable'}
+                            </small>
+                          )}
+                        </button>
+                      )
+                    })}
+                    <button onClick={() => void checkModels()}>
+                      <RefreshCw size={15} />
+                      Refresh models
+                    </button>
+                  </>
+                )}
+              </Menu>
+            )}
             <button
               className="icon tg-mobile-new"
               disabled={blocked}
@@ -1053,7 +1064,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                       {assistant && (
                         <div className="row tg-speaker">
                           {by ? <AgentIcon id={by.id} /> : <Sparkles size={16} />}
-                          <strong>{by?.name || (m.generation ? 'Local assistant' : 'Demo agent')}</strong>
+                          <strong>{by?.name || (m.generation ? 'AI assistant' : 'Demo agent')}</strong>
                           <time dateTime={m.timestamp}>{clock(m.timestamp)}</time>
                         </div>
                       )}
@@ -1074,7 +1085,9 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                                 ? 'Proposal denied'
                                 : m.replyTo
                                   ? 'Regenerated · No tools rerun'
-                                  : 'Local AI'}
+                                  : cloud
+                                    ? 'AI Gateway'
+                                    : 'Local AI'}
                           {m.generation.outputTokens > 0 &&
                             ' · ' +
                               (m.generation.inputTokens + m.generation.outputTokens) +
@@ -1190,7 +1203,9 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                           <ScanLine size={16} />
                           {inference === 'demo'
                             ? 'Checking the request…'
-                            : 'Generating locally with ' + modelName(inference) + '…'}
+                            : (cloud ? 'Generating with ' : 'Generating locally with ') +
+                              modelName(inference) +
+                              '…'}
                         </span>
                         <span className="skeleton" />
                         <span className="skeleton" />
@@ -1260,7 +1275,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                 ref={composer}
                 aria-label="Message"
                 placeholder={'Message ' + (agent?.name || 'your agent') + '…'}
-                maxLength={4000}
+                maxLength={cloud && !upload ? 1600 : 4000}
                 value={text}
                 readOnly={requesting}
                 onChange={(e) => type(e.target.value)}
@@ -1286,7 +1301,13 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                   className="icon"
                   disabled={browserDemo || blocked || !!upload}
                   aria-label="Attach file"
-                  title={browserDemo ? 'File uploads require the local app' : 'Attach PDF, DOCX, TXT, JSON or CSV · 2 MiB max'}
+                  title={
+                    browserDemo
+                      ? demoOnly
+                        ? 'File uploads require the local app'
+                        : 'Sign in to upload files'
+                      : 'Attach PDF, DOCX, TXT, JSON or CSV · 2 MiB max'
+                  }
                   onClick={() => picker.current?.click()}
                 >
                   <Paperclip size={17} />
@@ -1376,15 +1397,19 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             </div>
             <p className="tg-privacy">
               <LockKeyhole size={12} />
-              {model === 'demo'
-                ? (browserDemo ? 'Simulated tools · Resets on refresh · Use sample data only' : 'Local demo · Use synthetic data only')
-                : (modelAvailable
-                    ? 'Ollama connected'
-                    : !status
-                      ? 'Checking Ollama…'
-                      : status.online
-                        ? 'Model missing'
-                        : 'Ollama offline') + ' · Simulated tools'}
+              {cloud
+                ? 'AI Gateway receives chat text · Files stay in ToolGuard · Simulated tools'
+                : model === 'demo'
+                  ? browserDemo
+                    ? 'Simulated tools · Resets on refresh · Use sample data only'
+                    : 'Local demo · Use synthetic data only'
+                  : (modelAvailable
+                      ? 'Ollama connected'
+                      : !status
+                        ? 'Checking Ollama…'
+                        : status.online
+                          ? 'Model missing'
+                          : 'Ollama offline') + ' · Simulated tools'}
             </p>
           </div>
           {dragging && (

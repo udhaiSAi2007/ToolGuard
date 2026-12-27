@@ -1,3 +1,5 @@
+import { hosted } from '../../../mode'
+import { Refusal } from '../../../../../packages/security/contracts'
 import { previewPolicy } from '../../../../../packages/security/preview'
 import { actor, dispatch, validOrigin, issue } from '../../../session'
 import { clearUploads } from '../../../../../packages/uploads/storage'
@@ -11,6 +13,8 @@ export async function POST(r: Request) {
     const body = await r.text()
     if (body.length > 50000) throw Error('Request too large')
     const command = JSON.parse(body)
+    if (hosted && ['demo', 'exit'].includes(command.type))
+      return Response.json({ error: 'Use the browser demo.' }, { status: 403 })
     const user = await actor(r)
     if (command.type === 'demo') return user?.demo ? Response.json({ ok: true }) : issue()
     if (command.type === 'exit') {
@@ -27,6 +31,11 @@ export async function POST(r: Request) {
     }
     return Response.json(await dispatch(r, command))
   } catch (e) {
+    if (hosted)
+      return Response.json(
+        { error: e instanceof Refusal ? e.message : 'Workspace unavailable. Please try again.' },
+        { status: e instanceof Refusal ? e.status : 503 },
+      )
     const message = e instanceof Error ? e.message : ''
     return Response.json(
       {

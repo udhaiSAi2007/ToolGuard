@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { localModels } from '../core/models'
+import { localModels, gatewayModel } from '../core/models'
 import { operations } from '../core/operations'
 import { tools, type Command, type Actor } from '../core/types'
 
@@ -139,7 +139,7 @@ export const commands = z.discriminatedUnion('type', [
 // Only the trusted server transport can attach an inference result. Browser
 // commands never take a completion, a grant or an execution status.
 const localResult = z.strictObject({
-  model: z.enum(localModels),
+  model: z.enum([...localModels, gatewayModel]),
   kind: z.enum(['chat', 'tool', 'security', 'regenerate', 'rejected']),
   inputTokens: z.int().min(0).max(100000),
   outputTokens: z.int().min(0).max(4096),

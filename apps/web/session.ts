@@ -2,10 +2,13 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Actor, WorkspaceState } from '../../packages/core/types'
 import { readUpload } from '../../packages/uploads/storage'
 import type { LocalResult } from '../../packages/security/contracts'
+import { hosted, browserDemo, productionOrigin } from './mode'
 import { NextResponse } from 'next/server'
 
 export async function validOrigin(r: Request) {
   const host = r.headers.get('host')
+  if (browserDemo) return false
+  if (hosted) return 'https://' + host === productionOrigin && r.headers.get('origin') === productionOrigin
   const allowed =
     process.env.TOOLGUARD_E2E === '1' ? ['127.0.0.1:3002'] : ['127.0.0.1:3000', 'localhost:3000']
   return allowed.includes(host ?? '') && r.headers.get('origin') === 'http://' + host
@@ -32,7 +35,8 @@ export async function actor(
   r: Request,
 ): Promise<(Actor & { twoFactorEnabled?: boolean; image?: string | null }) | null> {
   const scope = r.headers.get('x-toolguard-context')
-  const token = r.headers.get('cookie')?.match(/(?:^|;\s*)tg_sandbox=([\w.-]+)/)?.[1]
+  if (browserDemo || (hosted && scope !== 'account')) return null
+  const token = !hosted && r.headers.get('cookie')?.match(/(?:^|;\s*)tg_sandbox=([\w.-]+)/)?.[1]
   if (token && scope !== 'account') {
     const [id, exp, mac] = token.split('.')
     if (
@@ -73,6 +77,15 @@ export async function dispatch(
       r.signal.aborted)
   )
     throw Error('Session changed during generation.')
+  if (hosted) {
+    const { pool } = await import('./auth')
+    const { hostedDispatch } = await import('./hosted-workspace')
+    return hostedDispatch(pool, {
+      actor: { id, name, email, workspaceId, demo },
+      command,
+      local: generated?.local,
+    })
+  }
   const result = await fetch(
     process.env.TOOLGUARD_E2E === '1' ? 'http://127.0.0.1:3102/' : 'http://127.0.0.1:3101/',
     {

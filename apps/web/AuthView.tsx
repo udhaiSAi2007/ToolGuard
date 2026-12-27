@@ -18,6 +18,7 @@ import {
   Webhook,
 } from 'lucide-react'
 import { Brand, Submit, Tabs } from './Ui'
+import { hosted } from './mode'
 import { account } from './Settings'
 import './auth.css'
 
@@ -238,6 +239,82 @@ function Digits({ error }: { error: boolean }) {
 }
 
 export default function AuthView({ initial }: { initial: Destination }) {
+  return hosted ? <GitHubLogin /> : <LocalLogin initial={initial} />
+}
+function GitHubLogin() {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('error'))
+      setError('Sign-in failed. Check your verified GitHub email and try again.')
+    void account('get-session')
+      .then((user) => {
+        if (user?.id) location.replace('/desk')
+      })
+      .catch(() => {})
+  }, [])
+  return (
+    <main className="auth-page">
+      <header className="between">
+        <Brand />
+        <a href="/demo" className="auth-demo row">
+          Try Demo <ArrowUpRight size={16} />
+        </a>
+      </header>
+      <div className="auth-layout">
+        <Artwork />
+        <section className="panel auth-panel stack" aria-label="Account access">
+          <h1>Sign in to ToolGuard</h1>
+          <p>
+            Use GitHub to open your private workspace. Your first sign-in creates your account using your
+            profile and verified email.
+          </p>
+          <p>
+            AI chat sends your messages and recent chat context to Vercel AI Gateway and its model provider.
+            File inspection stays in ToolGuard. Use sample data only.
+          </p>
+          <form
+            className="stack"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              setBusy(true)
+              setError('')
+              try {
+                const data = await account('sign-in/social', {
+                  provider: 'github',
+                  requestSignUp: true,
+                  termsAccepted: true,
+                  privacyAccepted: true,
+                })
+                location.assign(data.url)
+              } catch (err) {
+                setError((err as Error).message)
+                setBusy(false)
+              }
+            }}
+          >
+            <label>
+              <input required type="checkbox" /> I agree to the{' '}
+              <a href="/terms" target="_blank" rel="noreferrer">
+                terms
+              </a>{' '}
+              and{' '}
+              <a href="/privacy" target="_blank" rel="noreferrer">
+                privacy policy
+              </a>
+              .
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <button className="btn primary" disabled={busy}>
+              {busy ? 'Connecting…' : 'Continue with GitHub'}
+            </button>
+          </form>
+        </section>
+      </div>
+    </main>
+  )
+}
+function LocalLogin({ initial }: { initial: Destination }) {
   const [step, setStep] = useState<Step>(initial)
   const [config, setConfig] = useState<Config | null>(null)
   const [error, setError] = useState('')
@@ -362,7 +439,9 @@ export default function AuthView({ initial }: { initial: Destination }) {
         )
         transition(
           'login',
-          reset ? 'Password updated. Sign in with your new password.' : 'Email verified. Sign in to continue.',
+          reset
+            ? 'Password updated. Sign in with your new password.'
+            : 'Email verified. Sign in to continue.',
         )
         return
       }
@@ -436,7 +515,12 @@ export default function AuthView({ initial }: { initial: Destination }) {
                   </p>
                 </div>
               )}
-              <form onSubmit={submit} className="auth-form stack" method="post" aria-busy={status === 'saving'}>
+              <form
+                onSubmit={submit}
+                className="auth-form stack"
+                method="post"
+                aria-busy={status === 'saving'}
+              >
                 {signup && (
                   <label className="auth-field">
                     Full name

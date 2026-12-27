@@ -172,3 +172,7 @@ The owner requested a public repository. Git is initialized in this project and 
 
 Corrected the Vercel root to apps/web and verified that the deployment of 99f64da reached Ready. The public demo could not reach the local gateway. Added an owner-approved in-memory simulation using the existing scripted policy logic. Local services and origin checks remain unchanged. The demo build, TypeScript, lint and 207 unit tests passed. Browser checks covered the desk, an injection scenario, audit history and refresh. Database integration and full local end-to-end suites were not run in this pass.
 
+## Hosted accounts, files and AI chat
+
+Added a production-only GitHub OAuth flow, private PostgreSQL schema, server-side policy checks, expiring uploads and rate-limited AI Gateway chat. The demo remains isolated. TypeScript, lint, a hosted Next.js build with synthetic settings and 211 unit tests passed. A temporary PostgreSQL test verified repeated migrations, two OAuth sessions, upload isolation and expiry, and chat persistence. That test simulated GitHub and AI responses. Live verification still depends on the production database and free AI credit. The original laptop integration and end-to-end suites were not run.
+

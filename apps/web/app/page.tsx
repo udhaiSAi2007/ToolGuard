@@ -18,7 +18,7 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 import { Brand, Magnetic, Tabs } from '../Ui'
-import { browserDemo } from '../mode'
+import { browserDemo, hosted } from '../mode'
 const examples = [
   [
     Mail,
@@ -56,7 +56,11 @@ const features = [
     'Intent verification',
     'Compare the proposed operation, resource and recipient with the original request.',
   ],
-  [Gauge, 'Risk scoring', 'See the factors behind each score, from sensitive data to unexpected side effects.'],
+  [
+    Gauge,
+    'Risk scoring',
+    'See the factors behind each score, from sensitive data to unexpected side effects.',
+  ],
   [
     UserCheck,
     'Human approval',
@@ -86,9 +90,11 @@ export default function Home() {
           <a href="/privacy">Privacy</a>
         </div>
         <div className="row">
-          {!browserDemo && <a className="btn" href="/login">
-            Sign In
-          </a>}
+          {!browserDemo && (
+            <a className="btn" href="/login">
+              Sign In
+            </a>
+          )}
           <Magnetic action={() => location.assign(browserDemo ? '/demo' : '/signup')}>
             {browserDemo ? 'Open Review Desk' : 'Get Started'}
             <ArrowRight />
@@ -106,7 +112,9 @@ export default function Home() {
             <br />
             <em>Control Every Action.</em>
           </h1>
-          <p>Protect your AI agents from prompt injection, unauthorized actions and sensitive data exposure.</p>
+          <p>
+            Protect your AI agents from prompt injection, unauthorized actions and sensitive data exposure.
+          </p>
           <div className="row">
             <Magnetic action={() => location.assign('/demo')}>
               Try Demo <ArrowRight />
@@ -116,7 +124,13 @@ export default function Home() {
               <ArrowDown size={16} />
             </a>
           </div>
-          <small>{browserDemo ? 'Browser simulation · Resets on refresh · Use sample data only' : 'Local simulation · No live accounts required'}</small>
+          <small>
+            {hosted
+              ? 'Sign in for AI chat and file inspection · Demo uses sample data'
+              : browserDemo
+                ? 'Browser simulation · Resets on refresh · Use sample data only'
+                : 'Local simulation · No live accounts required'}
+          </small>
         </div>
         <div className="panel flow stack" id="how">
           <div className="between">
@@ -191,7 +205,13 @@ export default function Home() {
             </a>
           ))}
         </div>
-        <small>{browserDemo ? 'Browser demo' : 'Local development preview'}</small>
+        <small>
+          {hosted
+            ? 'ToolGuard · Simulated tools'
+            : browserDemo
+              ? 'Browser demo'
+              : 'Local development preview'}
+        </small>
       </footer>
     </main>
   )

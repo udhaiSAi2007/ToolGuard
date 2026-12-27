@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { hosted } from '../../apps/web/mode'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 export const fileLimit = 2 * 1024 * 1024
@@ -31,9 +33,14 @@ function location(owner: string, id: string) {
 }
 
 function parse(bytes: Buffer, format: string) {
-  const root = resolve(process.env.TOOLGUARD_APP || 'D:/ToolGuard/app')
+  const root = hosted
+    ? existsSync(resolve(process.cwd(), 'packages/uploads/extract.mjs'))
+      ? process.cwd()
+      : resolve(process.cwd(), '../..')
+    : resolve(process.env.TOOLGUARD_APP || 'D:/ToolGuard/app')
   const worker = resolve(root, 'packages/uploads/extract.mjs')
   const limits = [
+    '--preserve-symlinks',
     '--max-old-space-size=96',
     '--disallow-code-generation-from-strings',
     '--permission',
@@ -99,16 +106,37 @@ async function cleanup(owner: string, all: boolean) {
 }
 
 export async function clearUploads(owner: string) {
+  if (hosted) {
+    const { pool } = await import('../../apps/web/auth')
+    await pool.query('delete from toolguard.uploads where owner=$1', [owner])
+    return
+  }
   await cleanup(owner, true)
 }
 
 export async function removeUpload(owner: string, id: string) {
+  if (hosted) {
+    if (!uuid.test(id)) throw new UploadError('Invalid document reference.')
+    const { pool } = await import('../../apps/web/auth')
+    await pool.query('delete from toolguard.uploads where id=$1 and owner=$2', [id, owner])
+    return
+  }
   await unlink(location(owner, id)).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error
   })
 }
 
 export async function readUpload(owner: string, id: string): Promise<UploadRecord> {
+  if (hosted) {
+    if (!uuid.test(id)) throw new UploadError('Invalid document reference.')
+    const { pool } = await import('../../apps/web/auth')
+    const rows = await pool.query<{ record: UploadRecord }>(
+      'select record from toolguard.uploads where id=$1 and owner=$2 and expires_at>now()',
+      [id, owner],
+    )
+    if (!rows.rows[0]) throw new UploadError('Document unavailable or expired. Please attach it again.')
+    return rows.rows[0].record
+  }
   const path = location(owner, id)
   try {
     const meta = await stat(path)
@@ -136,15 +164,45 @@ export async function saveUpload(owner: string, name: string, bytes: Buffer): Pr
   ) {
     throw new UploadError('Select a TXT, PDF, DOCX, CSV or JSON file with a short, valid name.')
   }
-  if (bytes.length < 1 || bytes.length > fileLimit) throw new UploadError('Choose a nonempty file up to 2 MiB.')
-  if (busy.has(owner) || busy.size >= 3) throw new UploadError('Inspection is busy. Please try again shortly.')
+  if (bytes.length < 1 || bytes.length > fileLimit)
+    throw new UploadError('Choose a nonempty file up to 2 MiB.')
+  if (busy.has(owner) || busy.size >= 3)
+    throw new UploadError('Inspection is busy. Please try again shortly.')
   busy.add(owner)
   try {
-    if ((await cleanup(owner, false)) >= 12)
+    if (hosted) {
+      const { checkRate } = await import('../../apps/web/auth')
+      if (!(await checkRate('upload', owner, 12, 60))) throw new UploadError('Too many files. Wait a minute.')
+    }
+    if (!hosted && (await cleanup(owner, false)) >= 12)
       throw new UploadError('Remove an attachment or wait for existing uploads to expire.')
     const text = await parse(bytes, format)
     const id = randomUUID()
     const record: UploadRecord = { id, name, size: bytes.length, format, characters: text.length, text }
+    if (hosted) {
+      const { pool } = await import('../../apps/web/auth')
+      const db = await pool.connect()
+      try {
+        await db.query('begin')
+        await db.query('delete from toolguard.uploads where expires_at<=now()')
+        await db.query('select workspace_id from toolguard.workspace_members where user_id=$1 for update', [
+          owner,
+        ])
+        const result = await db.query(
+          'insert into toolguard.uploads(id,owner,record) select $1,$2,$3 where (select count(*) from toolguard.uploads where owner=$2)<12',
+          [id, owner, record],
+        )
+        if (!result.rowCount)
+          throw new UploadError('Remove an attachment or wait for existing uploads to expire.')
+        await db.query('commit')
+        return record
+      } catch (e) {
+        await db.query('rollback')
+        throw e
+      } finally {
+        db.release()
+      }
+    }
     await mkdir(home(owner), { recursive: true, mode: 0o700 })
     await writeFile(location(owner, id), JSON.stringify(record), { flag: 'wx', mode: 0o600 })
     return record

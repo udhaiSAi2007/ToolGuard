@@ -2,7 +2,9 @@ import { z } from 'zod'
 import { actor, dispatch } from '../../../../session'
 import { prepare } from '../../../../../gateway/provider'
 import { generate, checkModel, ModelError } from '../../../../../gateway/ollama'
-import { localModels } from '../../../../../../packages/core/models'
+import { hosted } from '../../../../mode'
+import { gatewayReply } from './gateway'
+import { localModels, gatewayModel } from '../../../../../../packages/core/models'
 import type { ChatCommand } from '../../../../../../packages/core/types'
 import { commands, type LocalResult } from '../../../../../../packages/security/contracts'
 import { readUpload } from '../../../../../../packages/uploads/storage'
@@ -16,8 +18,8 @@ const active = new Set<string>()
 // complete packet, using a fresh session and a fresh server-side permission check.
 export async function localStream(req: Request, body: Record<string, unknown>) {
   const { model: choice, ...input } = body
-  const selected = z.enum(localModels).safeParse(choice)
-  if (!selected.success || 'upload' in input) return error('Select a supported local model.')
+  const selected = (hosted ? z.literal(gatewayModel) : z.enum(localModels)).safeParse(choice)
+  if (!selected.success || 'upload' in input) return error('Select a supported model.')
   const model = selected.data
   const user = await actor(req)
   if (!user) return error('Sign in required', 401)
@@ -60,8 +62,10 @@ export async function localStream(req: Request, body: Record<string, unknown>) {
       if (typeof uploadId !== 'string') return error('Invalid attachment.')
       command.uploadId = uploadId
     }
+    if (hosted && (command.uploadId || command.scenario || command.tool)) return null
     const upload = command.uploadId ? await readUpload(user.id, command.uploadId) : undefined
     const plan = prepare(user, { ...command, upload }, null)
+    if (hosted && (typeof plan !== 'string' || plan.startsWith('Quoted text'))) return null
     if (typeof plan !== 'string') {
       security =
         !!plan.evidence.length || command.scenario === 'mismatch' || command.scenario === 'permission'
@@ -71,12 +75,20 @@ export async function localStream(req: Request, body: Record<string, unknown>) {
   }
   if (!state.agents.some((a) => a.id === command.agentId && a.status === 'active'))
     return error('Select an active agent.', 403)
-  if (prompt.length > 1600)
-    return error('Use a shorter message for local inference (1,600 characters maximum).')
+  if (prompt.length > 1600) return error('Use a shorter message for AI chat (1,600 characters maximum).')
+  if (hosted) {
+    const { checkRate } = await import('../../../../auth')
+    if (
+      !(await checkRate('ai-minute', user.id, 5, 60)) ||
+      !(await checkRate('ai-day', user.id, 30, 86400)) ||
+      !(await checkRate('ai-total', 'project', 120, 86400))
+    )
+      return error('Free AI chat limit reached. Please try later.', 429)
+  }
   const abort = new AbortController()
   const signal = AbortSignal.any([req.signal, abort.signal, AbortSignal.timeout(150000)])
   if (active.has(user.workspaceId)) return error('An answer is already being generated. Please wait.', 429)
-  if (active.size >= 2) return error('Local inference is busy. Try again shortly.', 429)
+  if (!hosted && active.size >= 2) return error('Local inference is busy. Try again shortly.', 429)
   active.add(user.workspaceId)
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -87,36 +99,46 @@ export async function localStream(req: Request, body: Record<string, unknown>) {
       }
       try {
         send({ generating: true, model })
-        const canCall = await checkModel(model, signal)
+        const canCall = model === gatewayModel || (await checkModel(model, signal))
         if (operation && !security && !canCall)
           throw new ModelError('The local model does not support function calls.')
-        const local: LocalResult = security
-          ? {
-              model,
-              kind: 'security',
-              answer: '',
-              inputTokens: 0,
-              outputTokens: 0,
-              durationMs: 0,
-              tokensPerSecond: 0,
-            }
-          : await generate(
-              {
-                model,
-                history: context,
-                text: prompt,
-                operation,
-                retry: !!retryId,
-                brief: state.preferences.response === 'brief',
-              },
-              signal,
-              (delta) => send({ delta }),
-            )
+        const local: LocalResult =
+          model === gatewayModel
+            ? await gatewayReply(
+                req,
+                context,
+                prompt,
+                state.preferences.response === 'brief',
+                !!retryId,
+                signal,
+              )
+            : security
+              ? {
+                  model,
+                  kind: 'security',
+                  answer: '',
+                  inputTokens: 0,
+                  outputTokens: 0,
+                  durationMs: 0,
+                  tokensPerSecond: 0,
+                }
+              : await generate(
+                  {
+                    model,
+                    history: context,
+                    text: prompt,
+                    operation,
+                    retry: !!retryId,
+                    brief: state.preferences.response === 'brief',
+                  },
+                  signal,
+                  (delta) => send({ delta }),
+                )
         signal.throwIfAborted()
         const next = await dispatch(req, command, { user, local: { ...local, previousId, retryId } })
         const current = next.chats[0],
           message = current?.messages.at(-1)
-        if (!message?.generation) throw new ModelError('No local reply was saved. Check the audit log.')
+        if (!message?.generation) throw new ModelError('No reply was saved. Check the audit log.')
         send({ state: next, chatId: current.id, messageId: message.id, complete: true })
       } catch (e) {
         send({
@@ -124,7 +146,7 @@ export async function localStream(req: Request, body: Record<string, unknown>) {
             ? 'Generation stopped or timed out.'
             : e instanceof ModelError
               ? e.message
-              : 'Local generation failed. Check the conversation and audit log before retrying.',
+              : 'Generation failed. Check the conversation and audit log before retrying.',
         })
       } finally {
         active.delete(user.workspaceId)

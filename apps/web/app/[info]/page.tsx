@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { Brand } from '../../Ui'
-import { browserDemo } from '../../mode'
+import { browserDemo, hosted } from '../../mode'
 const info: Record<string, string[]> = {
   privacy: [
     'Privacy Policy',
@@ -27,10 +27,31 @@ const info: Record<string, string[]> = {
   ],
 }
 const demoInfo: Record<string, string[]> = {
-  privacy: ['The demo keeps simulated requests, chats and preferences in this tab. Refresh to reset them. Use synthetic data only. Accounts, uploads and local models require the local app.'],
-  cookies: ['The browser demo does not use a ToolGuard session cookie. Its workspace lives in memory and resets on refresh.'],
-  terms: ['This simulation uses scripted replies and sample tools. It cannot authorize real actions or provide production protection. Use synthetic data only.'],
+  privacy: [
+    'The demo keeps simulated requests, chats and preferences in this tab. Refresh to reset them. Use synthetic data only. Accounts, uploads and local models require the local app.',
+  ],
+  cookies: [
+    'The browser demo does not use a ToolGuard session cookie. Its workspace lives in memory and resets on refresh.',
+  ],
+  terms: [
+    'This simulation uses scripted replies and sample tools. It cannot authorize real actions or provide production protection. Use synthetic data only.',
+  ],
   refunds: ['The demo is free. Budgets and usage are simulated. No payments are collected.'],
+}
+const hostedInfo: Record<string, string[]> = {
+  privacy: [
+    'GitHub provides your profile and verified email for sign-in. ToolGuard stores account details, sessions, consent, chats, preferences and security records in PostgreSQL. You can export your data or clear chats in Settings. Security records remain after chats are cleared.',
+    'Vercel AI Gateway and Inception process ordinary chat messages and up to three recent AI exchanges. Uploaded files and simulated tool results are excluded. Do not paste sensitive information into chat.',
+    'ToolGuard extracts text for inspection. The temporary copy expires after one hour and is removed on subsequent upload activity or when you remove the attachment. File names and security findings can remain in workspace records.',
+    ...demoInfo.cookies,
+  ],
+  terms: [
+    'Use sample data for authorized testing only. AI can make mistakes. Tool actions are simulations and cannot change external accounts. Check important decisions independently.',
+  ],
+  cookies: [
+    'Sign-in requires essential session and GitHub OAuth cookies. Sign out to end your session. No advertising cookies are used.',
+  ],
+  refunds: demoInfo.refunds,
 }
 export default async function Page({ params }: { params: Promise<{ info: string }> }) {
   const key = (await params).info
@@ -40,9 +61,9 @@ export default async function Page({ params }: { params: Promise<{ info: string 
     <main className="legal stack">
       <Brand />
       <section className="panel block stack">
-        <small>Version 1.0 · Draft for owner review before release</small>
+        <small>{hosted ? 'Version 1.0' : 'Version 1.0 · Draft for owner review before release'}</small>
         <h1>{name}</h1>
-        {(browserDemo ? demoInfo[key] : copy).map((p) => (
+        {(hosted ? hostedInfo[key] : browserDemo ? demoInfo[key] : copy).map((p) => (
           <p key={p}>{p}</p>
         ))}
         <a href="/">Return to ToolGuard</a>

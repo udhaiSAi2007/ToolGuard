@@ -8,7 +8,19 @@ A local AI agent tool-use firewall with a Next.js Review Desk, guided chat scena
 
 [Open the Review Desk](https://toolguard-rho.vercel.app/demo). Vercel runs the scripted simulation in the current browser tab. Use synthetic data only. Refresh to reset the demo. There is no connection to the laptop, account database, Ollama or file uploads. The browser simulation cannot authorize real actions.
 
-Vercel uses the Next.js preset, root `apps/web`, and the default Next.js output directory. Include files outside the root for shared code. Run `cd ../.. && npm ci` for installation and `cd ../.. && npm run build` for the build. The demo is selected at build time by `VERCEL=1`. For local preview set `TOOLGUARD_BROWSER_DEMO=1` for the build and web server only.
+Vercel uses the Next.js preset, root `apps/web`, and the default Next.js output directory. Include files outside the root for shared code. Run `cd ../.. && npm ci` for installation and `cd ../.. && npm run build` for the build. For a local demo preview set `TOOLGUARD_BROWSER_DEMO=1` for the build and web server only.
+
+### Signed-in Vercel workspace
+
+The production build enables `/login` and `/desk` when all four production secrets are present. Previews and incomplete setups serve only the browser demo. Redeploy after changes. Never put these values in client-side variables.
+
+- `DATABASE_URL` must point to PostgreSQL with verified TLS, permission to create a private schema and a provider that supports transactions. The production build creates the dedicated `toolguard` schema once. Existing unrelated schemas are left alone.
+- `BETTER_AUTH_SECRET` must be independently random and at least 32 characters long.
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the GitHub OAuth app. Its exact redirect is `https://toolguard-rho.vercel.app/api/auth/callback/github`. Update the production origin in `apps/web/mode.ts` and the OAuth app together if changing domains.
+
+The server authenticates sessions, checks ownership, runs the policy engine and stores state in PostgreSQL. The file worker handles documents up to 2 MiB. Extracted text expires after one hour and expired rows are cleaned up on subsequent uploads. Removing the attachment deletes its temporary copy. Security records can outlive chats. Use synthetic data only.
+
+Activate free AI Gateway credit on the Vercel team and keep paid top-ups off. Chat uses the deployment's OIDC token and Mercury 3. Each account has limits of five calls per minute and 30 per day, with a shared 120-call daily cap. These limits do not guarantee available credit. The gateway gets the current message and up to three recent AI exchanges. Attachments and tool simulations stay in ToolGuard. GitHub controls passwords and two-factor authentication. The local version retains its original services.
 
 ## Open the project
 

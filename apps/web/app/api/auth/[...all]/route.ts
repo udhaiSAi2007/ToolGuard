@@ -1,4 +1,15 @@
-import { auth, currentUser, db, origins, google, checkRate, recordLogin, keyed } from '../../../../auth'
+import { hosted, browserDemo } from '../../../../mode'
+import {
+  auth,
+  schema,
+  currentUser,
+  db,
+  origins,
+  google,
+  checkRate,
+  recordLogin,
+  keyed,
+} from '../../../../auth'
 import { validLoginUrl } from '../../../../account-providers'
 import { notice } from '../../../../auth-mail'
 import { sql } from 'drizzle-orm'
@@ -21,13 +32,18 @@ const post: Record<string, z.ZodType> = {
   'sign-in/email': z.object({ email, password: current, rememberMe: z.boolean().optional() }),
   'sign-in/social': z
     .object({
-      provider: z.literal('google'),
+      provider: z.literal(hosted ? 'github' : 'google'),
       requestSignUp: z.boolean().optional(),
       termsAccepted: z.boolean().optional(),
       privacyAccepted: z.boolean().optional(),
     })
-    .refine((x) => !x.requestSignUp || (x.termsAccepted && x.privacyAccepted))
-    .transform((x) => ({ provider: x.provider, requestSignUp: !!x.requestSignUp, callbackURL: '/desk' })),
+    .refine((x) => (!hosted && !x.requestSignUp) || (x.termsAccepted && x.privacyAccepted))
+    .transform((x) => ({
+      provider: x.provider,
+      requestSignUp: !!x.requestSignUp,
+      callbackURL: '/desk',
+      ...(hosted ? { errorCallbackURL: '/login?error=github' } : {}),
+    })),
   'email-otp/send-verification-otp': z.object({ email, type: z.literal('email-verification') }),
   'email-otp/verify-email': z.object({ email, otp }),
   'email-otp/request-password-reset': z.object({ email }),
@@ -63,6 +79,7 @@ const error = (message: string, status = 400) => json({ message, error: message 
 const limit = () => error('Too many requests. Wait a minute and try again.', 429)
 
 async function handle(request: Request) {
+  if (browserDemo) return error('Accounts unavailable.', 503)
   const url = new URL(request.url)
   const endpoint = url.pathname.slice('/api/auth/'.length)
   const host = request.headers.get('host')
@@ -71,6 +88,14 @@ async function handle(request: Request) {
   const enabled =
     process.env.APP_MODE !== 'demo' && !!process.env.DATABASE_URL && !!process.env.BETTER_AUTH_SECRET
   const read = request.method === 'GET'
+  if (hosted) {
+    if (read && endpoint === 'config') return json({ github: true, enabled })
+    if (read && endpoint === 'callback/github') return auth().handler(request)
+    const allowed = read
+      ? ['get-session', 'login-history', 'list-sessions', 'export']
+      : ['sign-in/social', 'sign-out', 'revoke-session', 'revoke-sessions', 'update-user']
+    if (!allowed.includes(endpoint)) return error('Unknown route.', 404)
+  }
   if (read && endpoint === 'config') {
     const mailpit =
       (process.env.SMTP_HOST || '127.0.0.1') === '127.0.0.1' && (process.env.SMTP_PORT || '1025') === '1025'
@@ -122,18 +147,22 @@ async function handle(request: Request) {
       return json(
         (
           await db.execute(sql`
-      select created_at as "createdAt",user_agent as "userAgent" from login_history
+      select created_at as "createdAt",user_agent as "userAgent" from ${schema}login_history
       where user_id=${user.id} order by created_at desc limit 25`)
         ).rows,
       )
     if (endpoint === 'export' && user) {
       const consents = (
-        await db.execute(sql`select kind,version,accepted_at from user_consents where user_id=${user.id}`)
+        await db.execute(
+          sql`select kind,version,accepted_at from ${schema}user_consents where user_id=${user.id}`,
+        )
       ).rows
       const history = (
-        await db.execute(sql`select created_at,user_agent from login_history where user_id=${user.id}`)
+        await db.execute(
+          sql`select created_at,user_agent from ${schema}login_history where user_id=${user.id}`,
+        )
       ).rows
-      await db.execute(sql`insert into data_export_requests(user_id) values(${user.id})`)
+      await db.execute(sql`insert into ${schema}data_export_requests(user_id) values(${user.id})`)
       return json({ user, consents, history })
     }
     if (endpoint === 'list-sessions' && user) {
@@ -188,7 +217,8 @@ async function handle(request: Request) {
     return limit()
   if (endpoint === 'email-otp/request-password-reset' && !(await checkRate('reset', address, 1, 60)))
     return limit()
-  if (endpoint === 'sign-in/social' && !google) return error('Google sign-in is not configured.', 503)
+  if (endpoint === 'sign-in/social' && !hosted && !google)
+    return error('Google sign-in is not configured.', 503)
 
   if (endpoint === 'revoke-session') {
     const sessions = await auth().api.listSessions({ headers: request.headers })
@@ -216,7 +246,22 @@ async function handle(request: Request) {
       result.status >= 500 ? 503 : 400,
     )
   }
-  if (endpoint === 'sign-in/social' && !validLoginUrl(data?.url, origins[0]))
+  if (hosted && endpoint === 'sign-in/social') {
+    const github = new URL(data.url)
+    const q = github.searchParams
+    if (
+      github.origin !== 'https://github.com' ||
+      github.pathname !== '/login/oauth/authorize' ||
+      q.get('redirect_uri') !== origins[0] + '/api/auth/callback/github' ||
+      q.get('client_id') !== process.env.GITHUB_CLIENT_ID ||
+      !q.get('state') ||
+      q.get('code_challenge_method') !== 'S256' ||
+      q.has('client_secret') ||
+      q.get('scope')?.split(' ').sort().join(' ') !== 'read:user user:email'
+    )
+      return error('GitHub sign-in settings could not be verified.', 503)
+  }
+  if (endpoint === 'sign-in/social' && !hosted && !validLoginUrl(data?.url, origins[0]))
     return error('Google sign-in settings could not be verified.', 503)
   if (
     data?.token &&
@@ -239,7 +284,12 @@ async function route(request: Request) {
   try {
     return await handle(request)
   } catch {
-    return error('Check the local database and email services, then try again.', 503)
+    return error(
+      hosted
+        ? 'Sign-in temporarily unavailable.'
+        : 'Check the local database and email services, then try again.',
+      503,
+    )
   }
 }
 export { route as GET, route as POST }

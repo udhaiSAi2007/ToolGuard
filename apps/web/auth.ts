@@ -2,21 +2,27 @@ import { betterAuth } from 'better-auth'
 import { emailOTP, twoFactor } from 'better-auth/plugins'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { sql } from 'drizzle-orm'
+import { PostgresDialect } from 'kysely'
+import { hosted, productionOrigin, browserDemo } from './mode'
+import { productionConnection } from '../../packages/database/production.mjs'
 import pg from 'pg'
 import { createHmac } from 'node:crypto'
 import { clearUploads } from '../../packages/uploads/storage'
 import { googleLogin } from './account-providers'
 import { notice, sendMail } from './auth-mail'
 
-const url = process.env.BETTER_AUTH_URL || 'http://127.0.0.1:3000'
+const url = hosted ? productionOrigin : process.env.BETTER_AUTH_URL || 'http://127.0.0.1:3000'
 const secret = process.env.BETTER_AUTH_SECRET
 export const origins = [url, ...(url === 'http://127.0.0.1:3000' ? ['http://localhost:3000'] : [])]
 const identity = googleLogin(process.env)
 export const google = !!identity
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+export const schema = sql.raw(hosted ? 'toolguard.' : '')
+export const pool = new pg.Pool({
+  ...(hosted
+    ? productionConnection(process.env.DATABASE_URL!)
+    : { connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 3000 }),
   max: 6,
-  connectionTimeoutMillis: 3000,
+
   allowExitOnIdle: true,
 })
 export const db = drizzle(pool)
@@ -25,13 +31,22 @@ export function keyed(value: string) {
   return createHmac('sha256', secret).update(value).digest('base64url')
 }
 function configure() {
-  if (!secret || secret.length < 32 || !process.env.DATABASE_URL || process.env.APP_MODE === 'demo')
+  if (
+    browserDemo ||
+    !secret ||
+    secret.length < 32 ||
+    !process.env.DATABASE_URL ||
+    process.env.APP_MODE === 'demo'
+  )
     throw Error('Authentication is not configured')
   return betterAuth({
     appName: 'ToolGuard',
     baseURL: url,
     secret,
-    database: pool,
+    database: hosted
+      ? { dialect: new PostgresDialect({ pool }), type: 'postgres', schemaName: 'toolguard' }
+      : pool,
+    ...(hosted ? { onAPIError: { errorURL: productionOrigin + '/login' } } : {}),
     logger: { disabled: true },
     trustedOrigins: origins,
     advanced: {
@@ -42,7 +57,7 @@ function configure() {
     },
     session: { expiresIn: 7 * 86400, updateAge: 86400, freshAge: 600, cookieCache: { enabled: false } },
     emailAndPassword: {
-      enabled: true,
+      enabled: !hosted,
       requireEmailVerification: true,
       autoSignIn: false,
       minPasswordLength: 12,
@@ -64,7 +79,17 @@ function configure() {
       },
     },
     account: { encryptOAuthTokens: true },
-    socialProviders: identity ? { google: identity } : {},
+    socialProviders: hosted
+      ? {
+          github: {
+            clientId: process.env.GITHUB_CLIENT_ID!,
+            clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+            disableImplicitSignUp: true,
+          },
+        }
+      : identity
+        ? { google: identity }
+        : {},
     // A database-backed keyed limiter at the route boundary also covers local requests without IP headers.
     rateLimit: { enabled: true, storage: 'database', window: 60, max: 120 },
     plugins: [
@@ -91,12 +116,12 @@ export function auth() {
 }
 
 export async function currentUser(headers: Headers) {
-  if (process.env.APP_MODE === 'demo' || !headers.get('cookie')) return null
+  if (browserDemo || process.env.APP_MODE === 'demo' || !headers.get('cookie')) return null
   const result = await auth().api.getSession({ headers, query: { disableCookieCache: true } })
   if (!result?.user.emailVerified) return null
   const { id, name, email, image, twoFactorEnabled } = result.user
   const member = await db.execute<{ workspace_id: string }>(sql`
-    select m.workspace_id from workspace_members m join "user" u on u.id=m.user_id
+    select m.workspace_id from ${schema}workspace_members m join ${schema}"user" u on u.id=m.user_id
     where m.user_id=${id} and m.role_name='owner' and u.account_status='active' and u."emailVerified"
   `)
   const workspaceId = member.rows[0]?.workspace_id
@@ -106,12 +131,12 @@ export async function currentUser(headers: Headers) {
 export async function checkRate(category: string, principal: string, limit: number, seconds: number) {
   const key = keyed(category + ':' + principal)
   const result = await db.execute<{ hits: number }>(sql`
-    insert into rate_windows as w(key,hits,expires_at) values(${key},1,now()+make_interval(secs=>${seconds}))
+    insert into ${schema}rate_windows as w(key,hits,expires_at) values(${key},1,now()+make_interval(secs=>${seconds}))
     on conflict(key) do update set hits=case when w.expires_at<=now() then 1 else w.hits+1 end,
     expires_at=case when w.expires_at<=now() then excluded.expires_at else w.expires_at end returning hits
   `)
   if (Math.random() < 0.04)
-    await db.execute(sql`delete from rate_windows where expires_at<now()-interval '1 day'`)
+    await db.execute(sql`delete from ${schema}rate_windows where expires_at<now()-interval '1 day'`)
   return result.rows[0].hits <= limit
 }
 

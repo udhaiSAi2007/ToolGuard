@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import sharp from 'sharp'
-import { currentUser, db, checkRate } from '../../../auth'
+import { currentUser, db, checkRate, schema } from '../../../auth'
 import { validOrigin } from '../../../session'
 
 const fail = (status: number) =>
@@ -36,7 +36,7 @@ async function save(r: Request) {
     }
   }
   await db.execute(
-    sql`update "user" set image=${photo}, "updatedAt"=now() where id=${user.id} and "emailVerified" and account_status='active'`,
+    sql`update ${schema}"user" set image=${photo}, "updatedAt"=now() where id=${user.id} and "emailVerified" and account_status='active'`,
   )
   return Response.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } })
 }

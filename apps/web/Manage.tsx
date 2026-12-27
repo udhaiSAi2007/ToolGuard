@@ -13,7 +13,7 @@ import { useApp, AgentIcon, ToolIcon, Modal, Hold, Toggle, download, ago, fmt, S
 import { counts, dateRange, inRange, resultNames, resultIndex } from '../../packages/core/calendar'
 import { csv, eventRows, requestEvent } from '../../packages/core/activity'
 import { Analytics, Details } from './Review'
-import { browserDemo } from './mode'
+import { inBrowserDemo } from './mode'
 export function Monitor({ page, initial }: { page: string; initial?: string }) {
   const { state: s, user, go, run, toast } = useApp(),
     audit = page === 'Audit Logs',
@@ -515,7 +515,7 @@ export function Manage({ page, initial }: { page: string; initial?: string }) {
         }
         if (!preview || JSON.stringify(policy) !== JSON.stringify(preview)) {
           const rules = { ...policy, id: p?.id, version }
-          if (browserDemo) {
+          if (inBrowserDemo()) {
             setSimulation((await import('./browser-demo')).workspace().preview(rules))
             see(policy)
             busy('')

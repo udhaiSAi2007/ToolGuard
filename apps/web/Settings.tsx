@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useApp, Tabs, Toggle, Hold, Submit, download, Modal } from './Ui'
 import { tools } from '../../packages/core/types'
 import { localModels, modelName, type ModelStatus } from '../../packages/core/models'
-import { browserDemo } from './mode'
+import { browserDemo, hosted } from './mode'
 export async function account(action: string, form?: unknown) {
   const res = await fetch(
     '/api/auth/' + action,
@@ -78,7 +78,7 @@ export default function SettingsView() {
         .catch((e) => toast(e.message))
   }, [tab, user.demo])
   useEffect(() => {
-    if (browserDemo || tab !== 'AI preferences') return
+    if (hosted || browserDemo || tab !== 'AI preferences') return
     const ctrl = new AbortController()
     fetch('/api/chat/models', {
       method: 'POST',
@@ -207,7 +207,8 @@ export default function SettingsView() {
             {setting('approvals', 'Approval requests', true)}
             {setting('critical', 'Critical findings', true)}
             {setting('usageAlerts', 'Usage alerts', true)}
-            {!user.demo &&
+            {!hosted &&
+              !user.demo &&
               setting(
                 'emails',
                 'Email about blocked and pending actions',
@@ -218,15 +219,16 @@ export default function SettingsView() {
         )}
         {tab === 'AI preferences' && (
           <div>
-            {select('model', 'Model', [
-              ['demo', 'Demo · Scripted'],
-              ...localModels
-                .filter((m) => models?.installed.includes(m) || m === p.model)
-                .map((m) => [
-                  m,
-                  modelName(m) + (models?.installed.includes(m) ? ' · Local' : ' · Unavailable'),
-                ]),
-            ])}
+            {!hosted &&
+              select('model', 'Model', [
+                ['demo', 'Demo · Scripted'],
+                ...localModels
+                  .filter((m) => models?.installed.includes(m) || m === p.model)
+                  .map((m) => [
+                    m,
+                    modelName(m) + (models?.installed.includes(m) ? ' · Local' : ' · Unavailable'),
+                  ]),
+              ])}
             {select(
               'agent',
               'Default agent',
@@ -237,14 +239,24 @@ export default function SettingsView() {
               ['standard', 'Standard'],
               ['brief', 'Concise'],
             ])}
-            {browserDemo ? <p>Chat uses scripts. Ollama is available in the local app only.</p> : <p>
-              {models?.online
-                ? 'Ollama connected to this computer.'
-                : models
-                  ? 'Ollama offline.'
-                  : 'Checking Ollama…'}{' '}
-              Qwen runs locally. Demo uses scripts. All tools are simulated.
-            </p>}
+            {hosted ? (
+              <p>
+                {user.demo
+                  ? 'This demo uses scripts. Sign in for AI chat.'
+                  : 'Mercury 3 via AI Gateway handles chat text. Attachments stay in ToolGuard. Tool actions are simulated.'}
+              </p>
+            ) : browserDemo ? (
+              <p>Chat uses scripts. Ollama is available in the local app only.</p>
+            ) : (
+              <p>
+                {models?.online
+                  ? 'Ollama connected to this computer.'
+                  : models
+                    ? 'Ollama offline.'
+                    : 'Checking Ollama…'}{' '}
+                Qwen runs locally. Demo uses scripts. All tools are simulated.
+              </p>
+            )}
           </div>
         )}
         {tab === 'Security' &&
@@ -258,17 +270,21 @@ export default function SettingsView() {
             </>
           ) : (
             <>
-              <div className="row wrap">
-                <button className="btn" onClick={() => choose('change-password')}>
-                  Change password
-                </button>
-                <button
-                  className="btn"
-                  onClick={() => choose('two-factor/' + (user.twoFactorEnabled ? 'disable' : 'enable'))}
-                >
-                  {user.twoFactorEnabled ? 'Disable' : 'Enable'} two-factor authentication
-                </button>
-              </div>
+              {hosted ? (
+                <p>Manage your password and two-factor authentication in GitHub.</p>
+              ) : (
+                <div className="row wrap">
+                  <button className="btn" onClick={() => choose('change-password')}>
+                    Change password
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => choose('two-factor/' + (user.twoFactorEnabled ? 'disable' : 'enable'))}
+                  >
+                    {user.twoFactorEnabled ? 'Disable' : 'Enable'} two-factor authentication
+                  </button>
+                </div>
+              )}
               <h3>Active sessions</h3>
               {sessions.map((v, i) => (
                 <div key={i} className="setting">
@@ -336,10 +352,13 @@ export default function SettingsView() {
               ['90', '90 days'],
             ])}
             <p>
-              {browserDemo ? 'Refresh this tab to reset the entire demo, including security records.' :
-                'Clearing conversations preserves security records. The local database keeps workspace history until account deletion.'}
+              {hosted && !user.demo
+                ? 'Clearing conversations preserves security records.'
+                : browserDemo || hosted
+                  ? 'Refresh this tab to reset the entire demo, including security records.'
+                  : 'Clearing conversations preserves security records. The local database keeps workspace history until account deletion.'}
             </p>
-            {!user.demo && (
+            {!user.demo && !hosted && (
               <button className="btn danger" onClick={() => choose('delete-user')}>
                 Delete account
               </button>
