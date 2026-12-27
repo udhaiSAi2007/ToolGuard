@@ -65,6 +65,7 @@ import {
 } from '../../packages/core/models'
 import { tools } from '../../packages/core/types'
 import type { UploadRecord } from '../../packages/uploads/storage'
+import { browserDemo } from './mode'
 import { AgentIcon, Magnetic, Menu, Modal, Tabs, ToolIcon, ago, useApp, type Go, type Run } from './Ui'
 import './chat.css'
 
@@ -404,6 +405,21 @@ async function streamReply(
   begin: (chatId: string, messageId: string, state: WorkspaceState) => void,
   update: (text: string) => void,
 ) {
+  if (browserDemo) {
+    const { workspace } = await import('./browser-demo')
+    signal.throwIfAborted()
+    const { chatId, message, snapshot } = workspace().reply(command)
+    begin(chatId, message.id, snapshot)
+    const parts = message.text.match(/[\s\S]{1,24}/gu) ?? []
+    let text = ''
+    for (const part of parts) {
+      signal.throwIfAborted()
+      text += part
+      update(text)
+      await new Promise(resolve => setTimeout(resolve, 24))
+    }
+    return
+  }
   const response = await fetch('/api/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...contextHeaders() },
@@ -476,6 +492,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
     }
   }
   useEffect(() => {
+    if (browserDemo) return
     void checkModels()
     const timer = setInterval(() => {
       if (!document.hidden) void checkModels()
@@ -594,6 +611,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
     }
   }
   async function uploadFile(file?: File) {
+    if (browserDemo) return warn('File uploads are available in the local app only.')
     if (!file || blocked || transferRef.current) return
     if (upload) {
       warn('Remove the current attachment before adding another.')
@@ -857,7 +875,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             if (e.dataTransfer.types.includes('Files')) {
               e.preventDefault()
               drag.current++
-              hover(true)
+              if (!browserDemo) hover(true)
             }
           }}
           onDragLeave={() => {
@@ -924,7 +942,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                 </>
               )}
             </Menu>
-            <Menu
+            {browserDemo ? <small>Scripted demo</small> : <Menu
               label={modelName(model) + ' · Select model'}
               cls="tg-model row"
               button={
@@ -986,7 +1004,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                   </button>
                 </>
               )}
-            </Menu>
+            </Menu>}
             <button
               className="icon tg-mobile-new"
               disabled={blocked}
@@ -1266,9 +1284,9 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                 />
                 <button
                   className="icon"
-                  disabled={blocked || !!upload}
+                  disabled={browserDemo || blocked || !!upload}
                   aria-label="Attach file"
-                  title="Attach PDF, DOCX, TXT, JSON or CSV · 2 MiB max"
+                  title={browserDemo ? 'File uploads require the local app' : 'Attach PDF, DOCX, TXT, JSON or CSV · 2 MiB max'}
                   onClick={() => picker.current?.click()}
                 >
                   <Paperclip size={17} />
@@ -1359,7 +1377,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             <p className="tg-privacy">
               <LockKeyhole size={12} />
               {model === 'demo'
-                ? 'Local demo · Use synthetic data only'
+                ? (browserDemo ? 'Simulated tools · Resets on refresh · Use sample data only' : 'Local demo · Use synthetic data only')
                 : (modelAvailable
                     ? 'Ollama connected'
                     : !status

@@ -1,4 +1,4 @@
-import { createHash, randomUUID as uuid } from 'node:crypto'
+import { sha256Hex } from './digest'
 import type {
   Actor,
   Agent,
@@ -17,6 +17,7 @@ import { evaluate } from '../../packages/security/engine'
 import { inspect, redact } from '../../packages/security/inspect'
 import { brief, plan, prepare, type Plan, OllamaProvider } from './provider'
 
+const uuid = () => crypto.randomUUID()
 const iso = (millis: number) => new Date(millis).toISOString()
 interface Ticket {
   grant: Proposal
@@ -37,7 +38,7 @@ function digest(data: unknown): string {
         )
       : value,
   )
-  return createHash('sha256').update(canonical).digest('hex')
+  return sha256Hex(canonical)
 }
 function bind(
   actor: Actor,

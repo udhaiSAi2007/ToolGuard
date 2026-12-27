@@ -4,6 +4,12 @@
 
 A local AI agent tool-use firewall with a Next.js Review Desk, guided chat scenarios, a standalone policy gateway, PostgreSQL and Better Auth. AI Chat supports real local inference using Ollama and a separate scripted Demo option. All six external tool adapters stay simulated. A simulation never sends a Gmail message, runs SQL supplied by a user, executes shell commands or contacts external tools.
 
+## Hosted demo
+
+[Open the Review Desk](https://toolguard-rho.vercel.app/demo). Vercel runs the scripted simulation in the current browser tab. Use synthetic data only. Refresh to reset the demo. There is no connection to the laptop, account database, Ollama or file uploads. The browser simulation cannot authorize real actions.
+
+Vercel uses the Next.js preset, root `apps/web`, and the default Next.js output directory. Include files outside the root for shared code. Run `cd ../.. && npm ci` for installation and `cd ../.. && npm run build` for the build. The demo is selected at build time by `VERCEL=1`. For local preview set `TOOLGUARD_BROWSER_DEMO=1` for the build and web server only.
+
 ## Open the project
 
 In PowerShell, use the existing installation.

@@ -1,5 +1,12 @@
 import path from 'node:path'
+const browserDemo = process.env.VERCEL === '1' || process.env.TOOLGUARD_BROWSER_DEMO === '1'
 export default {
+  env: { NEXT_PUBLIC_BROWSER_DEMO: browserDemo ? '1' : '0' },
+  async redirects() {
+    return browserDemo
+      ? ['/login', '/signup', '/desk'].map(source => ({ source, destination: '/demo', permanent: false }))
+      : []
+  },
   experimental:{cpus:2},
   devIndicators:false, poweredByHeader:false,
   turbopack:{root:path.resolve(import.meta.dirname,'../..')},

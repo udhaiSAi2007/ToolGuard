@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { Brand } from '../../Ui'
+import { browserDemo } from '../../mode'
 const info: Record<string, string[]> = {
   privacy: [
     'Privacy Policy',
@@ -25,6 +26,12 @@ const info: Record<string, string[]> = {
     'Before any paid launch, the owner must publish pricing, billing details and the applicable refund and cancellation process.',
   ],
 }
+const demoInfo: Record<string, string[]> = {
+  privacy: ['The demo keeps simulated requests, chats and preferences in this tab. Refresh to reset them. Use synthetic data only. Accounts, uploads and local models require the local app.'],
+  cookies: ['The browser demo does not use a ToolGuard session cookie. Its workspace lives in memory and resets on refresh.'],
+  terms: ['This simulation uses scripted replies and sample tools. It cannot authorize real actions or provide production protection. Use synthetic data only.'],
+  refunds: ['The demo is free. Budgets and usage are simulated. No payments are collected.'],
+}
 export default async function Page({ params }: { params: Promise<{ info: string }> }) {
   const key = (await params).info
   if (!Object.hasOwn(info, key)) notFound()
@@ -35,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ info: string 
       <section className="panel block stack">
         <small>Version 1.0 · Draft for owner review before release</small>
         <h1>{name}</h1>
-        {copy.map((p) => (
+        {(browserDemo ? demoInfo[key] : copy).map((p) => (
           <p key={p}>{p}</p>
         ))}
         <a href="/">Return to ToolGuard</a>

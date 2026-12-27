@@ -34,6 +34,7 @@ import { Review } from './Review'
 import Chat from './Chat'
 import { Manage, Monitor, Usage } from './Manage'
 import SettingsView from './Settings'
+import { browserDemo } from './mode'
 const pages = [
   ['Overview', LayoutGrid, 'Monitor the decisions your agents make.'],
   ['Review Desk', ClipboardCheck, 'Review and resolve tool requests from your AI agents.'],
@@ -48,7 +49,14 @@ const pages = [
   ['Settings', Settings, 'Manage your account and workspace preferences.'],
 ] as const
 const desk = 'Review Desk'
-async function post(body: unknown) {
+async function post(body: Command | { type: 'demo' | 'me' | 'exit' }) {
+  if (browserDemo) {
+    const demo = await import('./browser-demo')
+    if (body.type === 'exit') return demo.endDemo()
+    if (body.type === 'demo') return
+    if (body.type === 'me') return demo.workspace().user()
+    return demo.workspace().apply(body as Command)
+  }
   const res = await fetch('/api/workspace', {
     method: 'POST',
     headers: {
@@ -212,7 +220,7 @@ function Shell({
               </span>
               <span className="stack">
                 <b>{user.demo ? 'Acme Studio' : 'My workspace'}</b>{' '}
-                <small>{user.demo ? 'Demo workspace' : 'Personal workspace'}</small>
+                <small>{browserDemo ? 'Resets on refresh' : user.demo ? 'Demo workspace' : 'Personal workspace'}</small>
               </span>
               <ChevronsUpDown size={15} />
             </>
@@ -233,7 +241,7 @@ function Shell({
                 Workspace settings
               </button>
               {!user.demo && <a href="/demo">Try isolated demo</a>}
-              {user.demo && <a href="/desk">Open personal workspace</a>}
+              {user.demo && !browserDemo && <a href="/desk">Open personal workspace</a>}
             </>
           )}
         </Menu>
@@ -544,7 +552,7 @@ export default function Desk({ demo = false }: { demo?: boolean }) {
           </>
         ) : (
           <>
-            <p>The workspace could not connect. Check the local gateway.</p>
+            <p>{browserDemo ? 'Could not start the browser demo. Reload to try again.' : 'The workspace could not connect. Check the local gateway.'}</p>
             <button className="btn" onClick={() => location.reload()}>
               Retry
             </button>

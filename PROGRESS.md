@@ -168,3 +168,7 @@ The last earlier verified milestone was Phase 10. Work resumed at the partially 
 
 The owner requested a public repository. Git is initialized in this project and main tracks https://github.com/udhaiSAi2007/ToolGuard. The initial import contained 121 files. The local .env, PostgreSQL data, backups, models, logs and dependency directories were excluded. Checked the import against the local credentials before publishing. The public GitHub profile README now links ToolGuard in the My Projects table. Unauthenticated GitHub API checks confirmed public access, the project commit and the profile row. This was a source publication only. The running application remains local. No application code changed in this step and no manual action is pending. Continue to keep private runtime data out of Git.
 
+## Vercel browser demo
+
+Corrected the Vercel root to apps/web and verified that the deployment of 99f64da reached Ready. The public demo could not reach the local gateway. Added an owner-approved in-memory simulation using the existing scripted policy logic. Local services and origin checks remain unchanged. The demo build, TypeScript, lint and 207 unit tests passed. Browser checks covered the desk, an injection scenario, audit history and refresh. Database integration and full local end-to-end suites were not run in this pass.
+

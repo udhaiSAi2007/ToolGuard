@@ -18,6 +18,7 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 import { Brand, Magnetic, Tabs } from '../Ui'
+import { browserDemo } from '../mode'
 const examples = [
   [
     Mail,
@@ -85,11 +86,11 @@ export default function Home() {
           <a href="/privacy">Privacy</a>
         </div>
         <div className="row">
-          <a className="btn" href="/login">
+          {!browserDemo && <a className="btn" href="/login">
             Sign In
-          </a>
-          <Magnetic action={() => location.assign('/signup')}>
-            Get Started
+          </a>}
+          <Magnetic action={() => location.assign(browserDemo ? '/demo' : '/signup')}>
+            {browserDemo ? 'Open Review Desk' : 'Get Started'}
             <ArrowRight />
           </Magnetic>
         </div>
@@ -115,7 +116,7 @@ export default function Home() {
               <ArrowDown size={16} />
             </a>
           </div>
-          <small>Local simulation · No live accounts required</small>
+          <small>{browserDemo ? 'Browser simulation · Resets on refresh · Use sample data only' : 'Local simulation · No live accounts required'}</small>
         </div>
         <div className="panel flow stack" id="how">
           <div className="between">
@@ -190,7 +191,7 @@ export default function Home() {
             </a>
           ))}
         </div>
-        <small>Local development preview</small>
+        <small>{browserDemo ? 'Browser demo' : 'Local development preview'}</small>
       </footer>
     </main>
   )

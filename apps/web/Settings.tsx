@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useApp, Tabs, Toggle, Hold, Submit, download, Modal } from './Ui'
 import { tools } from '../../packages/core/types'
 import { localModels, modelName, type ModelStatus } from '../../packages/core/models'
+import { browserDemo } from './mode'
 export async function account(action: string, form?: unknown) {
   const res = await fetch(
     '/api/auth/' + action,
@@ -77,7 +78,7 @@ export default function SettingsView() {
         .catch((e) => toast(e.message))
   }, [tab, user.demo])
   useEffect(() => {
-    if (tab !== 'AI preferences') return
+    if (browserDemo || tab !== 'AI preferences') return
     const ctrl = new AbortController()
     fetch('/api/chat/models', {
       method: 'POST',
@@ -174,7 +175,7 @@ export default function SettingsView() {
               </label>
               <Submit status={status} label="Save profile" />
             </form>
-            {user.demo && <a href="/login">Sign in to manage your personal account</a>}
+            {user.demo && !browserDemo && <a href="/login">Sign in to manage your personal account</a>}
           </>
         )}
         {tab === 'Appearance' && (
@@ -236,21 +237,21 @@ export default function SettingsView() {
               ['standard', 'Standard'],
               ['brief', 'Concise'],
             ])}
-            <p>
+            {browserDemo ? <p>Chat uses scripts. Ollama is available in the local app only.</p> : <p>
               {models?.online
                 ? 'Ollama connected to this computer.'
                 : models
                   ? 'Ollama offline.'
                   : 'Checking Ollama…'}{' '}
               Qwen runs locally. Demo uses scripts. All tools are simulated.
-            </p>
+            </p>}
           </div>
         )}
         {tab === 'Security' &&
           (user.demo ? (
             <>
               <p>This anonymous sandbox has no password or personal sessions.</p>
-              <a href="/login">Sign in for account security</a>
+              {!browserDemo && <a href="/login">Sign in for account security</a>}
               <button className="btn" onClick={logout}>
                 End demo session
               </button>
@@ -335,8 +336,8 @@ export default function SettingsView() {
               ['90', '90 days'],
             ])}
             <p>
-              Clearing conversations preserves security records. The local database keeps workspace history
-              until account deletion.
+              {browserDemo ? 'Refresh this tab to reset the entire demo, including security records.' :
+                'Clearing conversations preserves security records. The local database keeps workspace history until account deletion.'}
             </p>
             {!user.demo && (
               <button className="btn danger" onClick={() => choose('delete-user')}>

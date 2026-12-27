@@ -2,7 +2,7 @@ import type { Actor, ChatCommand, Finding, Tool } from '../../packages/core/type
 import { type Proposal, syntheticDocument, metadata } from '../../packages/security/adapters'
 import { inspect, redact } from '../../packages/security/inspect'
 import { z } from 'zod'
-import { createHash } from 'node:crypto'
+import { sha256Hex } from './digest'
 
 export interface Plan {
   grant: Proposal
@@ -235,7 +235,7 @@ export function prepare(
     task = make('analyze', resource, 'Analyze document')
     task.source = 'document'
     task.reference = ref
-    task.grant.version = createHash('sha256').update(ref).update(content).digest('hex')
+    task.grant.version = sha256Hex(ref, content)
     task.evidence = inspect(content, 'document', ref)
     task.draft =
       'Inspect ' +
