@@ -81,10 +81,11 @@
     color: #57f5ac;
     background: #57f5ac12;
   }
-  .shell .topactions .magnet,
-  .shell:has(:is(input, textarea):focus) .phone-tabs {
+  .shell .topactions .magnet {
     display: none;
   }
+  /* Keep the composer stationary when a tap transfers focus to Send. */
+  body .tg-composer textarea,
   body :is(input, textarea, select):focus {
     font-size: 16px !important;
   }
@@ -93,7 +94,7 @@
     min-height: 42px;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) {
   .phone-tabs {
     display: none;
   }

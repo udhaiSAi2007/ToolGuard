@@ -190,3 +190,7 @@ Replaced the Vercel AI Gateway call with GroqCloud's GPT-OSS 20B chat endpoint. 
 
 Added a standalone manifest, generated PNG icons, phone navigation, safe-area spacing and install guidance. The worker caches only the public offline notice. Accounts, files and chat require connectivity. Production build and 215 unit tests passed, including worker cache and request routing tests. Physical iOS and Android installation still needs device testing.
 
+## Production chat
+
+Verified a live Groq GPT-OSS 20B reply on Vercel with a synthetic prompt. The narrow layout moved Send when the message field lost focus. Keep the composer font stable and hide tabs based on available viewport height instead of input focus.
+
