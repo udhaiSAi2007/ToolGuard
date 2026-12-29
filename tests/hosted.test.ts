@@ -44,6 +44,14 @@ it('sends at most three AI exchanges, excluding attachments and simulated action
   expect(messages).toHaveLength(8)
   expect(JSON.stringify(messages)).not.toMatch(/private|tool result|send a message|example123|first/)
 })
+it('credits the ToolGuard founder separately from the model and provider', () => {
+  for (const brief of [true, false]) {
+    const [system] = conversation([], 'Who created you?', brief)
+    expect(system.role).toBe('system')
+    expect(system.content).toContain('Udhai Sai founded ToolGuard')
+    expect(system.content).toContain('OpenAI GPT-OSS 20B hosted by Groq')
+  }
+})
 it('requests bounded text completions from the Groq model', async () => {
   const send = vi.fn(async (_url: string, _init: RequestInit) =>
     Response.json({

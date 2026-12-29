@@ -194,3 +194,5 @@ Added a standalone manifest, generated PNG icons, phone navigation, safe-area sp
 
 Verified a live Groq GPT-OSS 20B reply on Vercel with a synthetic prompt. The narrow layout moved Send when the message field lost focus. Keep the composer font stable and hide tabs based on available viewport height instead of input focus.
 
+Hosted chat now credits Udhai Sai as ToolGuard’s founder and distinguishes the app from its model and hosting provider.
+
