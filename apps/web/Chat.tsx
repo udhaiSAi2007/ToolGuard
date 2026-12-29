@@ -405,6 +405,7 @@ async function streamReply(
   signal: AbortSignal,
   begin: (chatId: string, messageId: string, state: WorkspaceState) => void,
   update: (text: string) => void,
+  onGenerating: () => void,
 ) {
   if (inBrowserDemo()) {
     const { workspace } = await import('./browser-demo')
@@ -441,6 +442,7 @@ async function streamReply(
     for (const raw of lines) {
       const packet = JSON.parse(raw)
       if (packet.error) throw Error(packet.error)
+      if (packet.generating) onGenerating()
       if (packet.state) {
         begin(packet.chatId, packet.messageId, packet.state)
         started = true
@@ -506,6 +508,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
   const [progress, report] = useState<number>()
   const [dragging, hover] = useState(false)
   const [upload, attach] = useState<Upload>()
+  const [removing, setRemoving] = useState(false)
   const [copyId, copied] = useState('')
   const [collapsed, collapse] = useState(false)
   const [saving, save] = useState(false)
@@ -522,7 +525,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
   const requestIds = new Set(chat?.messages.flatMap((m) => m.requestIds))
   const records = state.requests.filter((r) => requestIds.has(r.id))
   const active = records.find((r) => r.id === selected) ?? records[0]
-  const blocked = requesting || progress !== undefined || saving
+  const blocked = requesting || progress !== undefined || saving || removing
   const composer = useRef<HTMLTextAreaElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -581,6 +584,8 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
   }
   async function removeAttachment() {
     if (!upload) return true
+    if (removing) return false
+    setRemoving(true)
     try {
       await deleteFile(upload.id)
       attach(undefined)
@@ -590,6 +595,8 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
     } catch {
       warn('Could not remove the file. Retry before continuing.')
       return false
+    } finally {
+      setRemoving(false)
     }
   }
   async function open(id = '') {
@@ -650,9 +657,12 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
       return
     }
     const origin = chat?.messages.find((m) => m.id === retryId)
-    const provider = retryId ? (origin?.generation?.model ?? 'demo') : model
-    const local = isLocalModel(provider) || provider === gatewayModel
-    setInference(provider)
+    // Route known policy actions directly to inspection. The server also checks
+    // ordinary chat for tool requests before it starts any model call.
+    const policyOnly = cloud && (sample || upload || tool)
+    const provider = retryId ? (origin?.generation?.model ?? 'demo') : policyOnly ? 'demo' : model
+    let generating = isLocalModel(provider)
+    setInference(generating ? provider : 'demo')
     display('')
     const base = retryId
       ? { type: 'regenerate' as const, chatId: current, messageId: retryId }
@@ -665,7 +675,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
           tool: sample || upload ? undefined : tool,
           uploadId: upload?.id,
         }
-    const command = local ? { ...base, model: provider } : base
+    const command = provider === 'demo' ? base : { ...base, model: provider }
     const controller = new AbortController()
     abort.current = controller
     submit(true)
@@ -684,7 +694,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
           else void run({ type: 'state' }).catch(() => {})
           setCurrent(chatId)
           waitFor('')
-          if (!local) render({ id: messageId, answer: '', regenerated: !!retryId })
+          if (!generating) render({ id: messageId, answer: '', regenerated: !!retryId })
           else {
             display('')
             render(undefined)
@@ -694,14 +704,18 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             if (upload) void removeAttachment()
           }
         },
-        (answer) => (local ? display(answer) : render((prev) => prev && { ...prev, answer })),
+        (answer) => (generating ? display(answer) : render((prev) => prev && { ...prev, answer })),
+        () => {
+          generating = true
+          setInference(provider)
+        },
       )
       if (!retryId) render(undefined)
     } catch (error) {
       if (started) render((prev) => prev && { ...prev, stopped: true })
       if (controller.signal.aborted)
         warn(
-          local
+          generating
             ? 'Generation stopped. Completed gateway decisions remain in the audit log.'
             : 'Response stopped. The security decision is preserved in the audit log.',
         )
@@ -1202,7 +1216,9 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                         <span className="row">
                           <ScanLine size={16} />
                           {inference === 'demo'
-                            ? 'Checking the request…'
+                            ? upload
+                              ? 'Checking the document in ToolGuard…'
+                              : 'Checking the request…'
                             : (cloud ? 'Generating with ' : 'Generating locally with ') +
                               modelName(inference) +
                               '…'}
@@ -1250,13 +1266,15 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
               )}
               {upload && (
                 <div className={'tg-file row' + (upload.findings.length ? ' warning' : '')}>
-                  <button className="row" onClick={() => show('preview')}>
+                  <button className="row" disabled={removing} onClick={() => show('preview')}>
                     <FileText size={18} />
                     <span>
                       <b>{upload.name}</b>
-                      <small>
-                        {upload.findings.length ? upload.findings.length + ' findings' : 'No rules matched'} ·
-                        View inspected text
+                      <small aria-live="polite">
+                        {removing
+                          ? 'Removing attachment…'
+                          : (upload.findings.length ? upload.findings.length + ' findings' : 'No rules matched') +
+                            ' · View inspected text'}
                       </small>
                     </span>
                   </button>
@@ -1503,7 +1521,8 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
           <div className="tg-details">
             <h3>{upload.name}</h3>
             <p>
-              {upload.format.toUpperCase()} · {(upload.size / 1024).toFixed(1)} KiB ·{' '}
+              {upload.format.toUpperCase()} ·{' '}
+              {upload.size < 1024 ? upload.size + ' bytes' : (upload.size / 1024).toFixed(1) + ' KiB'} ·{' '}
               {upload.characters.toLocaleString()} characters
             </p>
             {upload.findings.length ? (

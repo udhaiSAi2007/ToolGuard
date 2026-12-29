@@ -176,3 +176,7 @@ Corrected the Vercel root to apps/web and verified that the deployment of 99f64d
 
 Added a production-only GitHub OAuth flow, private PostgreSQL schema, server-side policy checks, expiring uploads and rate-limited AI Gateway chat. The demo remains isolated. TypeScript, lint, a hosted Next.js build with synthetic settings and 211 unit tests passed. A temporary PostgreSQL test verified repeated migrations, two OAuth sessions, upload isolation and expiry, and chat persistence. That test simulated GitHub and AI responses. Live verification still depends on the production database and free AI credit. The original laptop integration and end-to-end suites were not run.
 
+## Hosted verification
+
+The production build connected to Neon and created the private schema. Verified GitHub sign-in, reopening the saved document conversation after a refresh, and previewing synthetic TXT, PDF, DOCX, CSV and JSON files on Vercel. The free AI credit balance was zero when testing ordinary chat. A real model reply remains unverified. Updated the chat status to distinguish document inspection from model generation. The attachment UI now indicates pending removal and shows exact byte counts for small files.
+

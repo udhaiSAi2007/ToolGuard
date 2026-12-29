@@ -75,7 +75,7 @@ export const registry = [
   action(
     'Files',
     'analyze',
-    'Document text was inspected locally. No embedded instructions were executed.',
+    'ToolGuard inspected the document text. No embedded instructions were executed.',
     5,
     6,
   ),
