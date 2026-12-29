@@ -41,7 +41,7 @@ const demoInfo: Record<string, string[]> = {
 const hostedInfo: Record<string, string[]> = {
   privacy: [
     'GitHub provides your profile and verified email for sign-in. ToolGuard stores account details, sessions, consent, chats, preferences and security records in PostgreSQL. You can export your data or clear chats in Settings. Security records remain after chats are cleared.',
-    'Vercel AI Gateway routes ordinary chat messages and up to three recent AI exchanges to GPT-5.4 nano through OpenAI or Microsoft Azure. Uploaded files and simulated tool results are excluded. Do not paste sensitive information into chat.',
+    'Groq processes ordinary chat messages and up to three recent AI exchanges using GPT-OSS 20B. Uploaded files and simulated tool results are excluded. Do not paste sensitive information into chat.',
     'ToolGuard extracts text for inspection. The temporary copy expires after one hour and is removed on subsequent upload activity or when you remove the attachment. File names and security findings can remain in workspace records.',
     ...demoInfo.cookies,
   ],

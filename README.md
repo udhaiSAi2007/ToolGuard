@@ -20,7 +20,7 @@ The production build enables `/login` and `/desk` when all four production secre
 
 The server authenticates sessions, checks ownership, runs the policy engine and stores state in PostgreSQL. The file worker handles documents up to 2 MiB. Extracted text expires after one hour and expired rows are cleaned up on subsequent uploads. Removing the attachment deletes its temporary copy. Security records can outlive chats. Use synthetic data only.
 
-Activate free AI Gateway credit on the Vercel team and keep paid top-ups off. Chat uses the deployment's OIDC token and GPT-5.4 nano. Each account has limits of five calls per minute and 30 per day, with a shared 120-call daily cap. These limits do not guarantee available credit. The gateway gets the current message and up to three recent AI exchanges. Attachments and tool simulations stay in ToolGuard. GitHub controls passwords and two-factor authentication. The local version retains its original services.
+Create a free GroqCloud key and store it as a server-only Production secret named `GROQ_API_KEY` in Vercel. Redeploy after saving. The chat provider is Groq with GPT-OSS 20B. Each account has limits of five calls per minute and 30 per day. Shared caps are eight calls per minute and 95 per day. Groq may apply lower token and request limits. Groq gets the current message and up to three recent AI exchanges. Attachments and tool simulations stay in ToolGuard. GitHub controls passwords and two-factor authentication. The local version retains its original services.
 
 ## Open the project
 

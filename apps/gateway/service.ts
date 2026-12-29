@@ -350,7 +350,7 @@ function chat(s: PrivateState, a: Actor, now: number, c: ChatCommand, local?: Lo
           : kind === 'security'
             ? 'Local security check'
             : model.includes('/')
-              ? 'AI Gateway inference completed'
+              ? 'Groq inference completed'
               : 'Local inference completed',
         model + ' · ' + kind + ' · ' + (inputTokens + outputTokens) + ' tokens',
         s.requests.find((r) => r.id === requestIds[0]),

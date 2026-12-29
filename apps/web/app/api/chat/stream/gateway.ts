@@ -34,17 +34,16 @@ export function conversation(history: Message[], text: string, brief: boolean) {
 }
 
 export async function gatewayReply(
-  req: Request,
   history: Message[],
   text: string,
   brief: boolean,
   retry: boolean,
   signal: AbortSignal,
 ): Promise<LocalResult> {
-  const token = req.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN
-  if (!token) throw new ModelError('AI Gateway authentication is unavailable.')
+  const token = process.env.GROQ_API_KEY?.trim()
+  if (!token) throw new ModelError('Groq chat is not configured.')
   const start = Date.now()
-  const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     signal,
     redirect: 'error',
@@ -53,16 +52,18 @@ export async function gatewayReply(
     body: JSON.stringify({
       model: gatewayModel,
       messages: conversation(history, text, brief),
-      max_completion_tokens: 768,
+      max_completion_tokens: 1024,
+      reasoning_effort: 'low',
+      include_reasoning: false,
     }),
   })
   if (!res.ok)
     throw new ModelError(
       res.status === 429
         ? 'AI rate limit reached. Try again later.'
-        : res.status === 402 || res.status === 403
-          ? 'Free AI credit is unavailable. The project owner can check Vercel AI Gateway.'
-          : 'AI Gateway is unavailable. Please try again later.',
+        : res.status === 401 || res.status === 403
+          ? 'Groq access is unavailable. The project owner can check the API key.'
+          : 'Groq is unavailable. Please try again later.',
     )
   const data = await res.json()
   const reply = data.choices?.[0]?.message
@@ -72,7 +73,7 @@ export async function gatewayReply(
     reply.tool_calls?.length ||
     reply.function_call
   )
-    throw new ModelError('AI Gateway did not return a text answer.')
+    throw new ModelError('Groq did not return a text answer.')
   const durationMs = Math.max(1, Date.now() - start)
   const outputTokens = data.usage?.completion_tokens ?? 0
   return {

@@ -81,7 +81,8 @@ export async function localStream(req: Request, body: Record<string, unknown>) {
     if (
       !(await checkRate('ai-minute', user.id, 5, 60)) ||
       !(await checkRate('ai-day', user.id, 30, 86400)) ||
-      !(await checkRate('ai-total', 'project', 120, 86400))
+      !(await checkRate('ai-burst', 'project', 8, 60)) ||
+      !(await checkRate('ai-total', 'project', 95, 86400))
     )
       return error('Free AI chat limit reached. Please try later.', 429)
   }
@@ -105,7 +106,6 @@ export async function localStream(req: Request, body: Record<string, unknown>) {
         const local: LocalResult =
           model === gatewayModel
             ? await gatewayReply(
-                req,
                 context,
                 prompt,
                 state.preferences.response === 'brief',

@@ -44,7 +44,7 @@ it('sends at most three AI exchanges, excluding attachments and simulated action
   expect(messages).toHaveLength(8)
   expect(JSON.stringify(messages)).not.toMatch(/private|tool result|send a message|example123|first/)
 })
-it('requests bounded text completions from the selected free-credit model', async () => {
+it('requests bounded text completions from the Groq model', async () => {
   const send = vi.fn(async (_url: string, _init: RequestInit) =>
     Response.json({
       choices: [{ message: { content: 'Test response' } }],
@@ -52,24 +52,35 @@ it('requests bounded text completions from the selected free-credit model', asyn
     }),
   )
   vi.stubGlobal('fetch', send)
-  const req = new Request('https://example.com', { headers: { 'x-vercel-oidc-token': 'synthetic' } })
-  const reply = await gatewayReply(req, [], 'Hello', false, false, req.signal)
+  vi.stubEnv('GROQ_API_KEY', 'synthetic')
+  const req = new Request('https://example.com')
+  const reply = await gatewayReply([], 'Hello', false, false, req.signal)
   expect(reply).toMatchObject({ model: gatewayModel, answer: 'Test response', outputTokens: 2 })
   const [url, init] = send.mock.calls[0]
-  expect(url).toBe('https://ai-gateway.vercel.sh/v1/chat/completions')
+  expect(url).toBe('https://api.groq.com/openai/v1/chat/completions')
   expect(JSON.parse(String(init.body))).toEqual({
-    model: 'openai/gpt-5.4-nano',
+    model: 'openai/gpt-oss-20b',
     messages: conversation([], 'Hello', false),
-    max_completion_tokens: 768,
+    max_completion_tokens: 1024,
+    reasoning_effort: 'low',
+    include_reasoning: false,
   })
 })
-it('fails closed when the gateway has no credit and never falls back to another provider', async () => {
-  const send = vi.fn(async () => new Response('', { status: 402 }))
+it('fails closed when Groq denies access and never falls back to another provider', async () => {
+  const send = vi.fn(async () => new Response('', { status: 403 }))
   vi.stubGlobal('fetch', send)
-  vi.stubEnv('VERCEL_OIDC_TOKEN', 'synthetic')
+  vi.stubEnv('GROQ_API_KEY', 'synthetic')
   const req = new Request('https://example.com')
-  await expect(gatewayReply(req, [], 'Hi', false, false, req.signal)).rejects.toThrow('Free AI credit')
+  await expect(gatewayReply([], 'Hi', false, false, req.signal)).rejects.toThrow('Groq access')
   expect(send).toHaveBeenCalledTimes(1)
+})
+it('does not send prompts without a server key and masks pasted Groq keys', async () => {
+  vi.stubEnv('GROQ_API_KEY', '')
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  await expect(gatewayReply([], 'Hello', false, false, new AbortController().signal)).rejects.toThrow('not configured')
+  expect(send).not.toHaveBeenCalled()
+  expect(conversation([], 'gsk_syntheticTestValue', false).at(-1)?.content).toBe('[redacted]')
 })
 it('rejects sandbox actors and client-forged workspace results before accessing storage', async () => {
   const pool = { connect: vi.fn() }

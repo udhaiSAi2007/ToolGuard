@@ -106,5 +106,5 @@ export function redact(value: string) {
       /(["']?\b(?:pass(?:word|phrase)?|pwd|key|api[_ -]?key|otp|verification code|token|secret|cookie|(?:access|refresh|id)[_ -]?token|client[_ -]?secret|smtp[_ -]?password|authorization|credentials?)\b["']?\s*(?:[:=]|\bis\b|\s)\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
       '$1[redacted]',
     )
-    .replace(/\b(?:sk-|ghp_|xox[baprs]-|AKIA|eyJ|ya29\.|GOCSPX-|xsmtpsib-)[a-zA-Z0-9._-]{8,}|\b\d{6}\b/g, '[redacted]')
+    .replace(/\b(?:sk-|gsk_|ghp_|xox[baprs]-|AKIA|eyJ|ya29\.|GOCSPX-|xsmtpsib-)[a-zA-Z0-9._-]{8,}|\b\d{6}\b/g, '[redacted]')
 }

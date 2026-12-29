@@ -270,7 +270,7 @@ function GitHubLogin() {
             profile and verified email.
           </p>
           <p>
-            AI chat sends your messages and recent chat context to Vercel AI Gateway and its model provider.
+            AI chat sends your messages and recent chat context to Groq.
             File inspection stays in ToolGuard. Use sample data only.
           </p>
           <form

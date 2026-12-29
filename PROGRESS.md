@@ -182,3 +182,7 @@ The production build connected to Neon and created the private schema. Verified 
 
 Vercel's live catalog marked GPT-5.4 nano as eligible for free credit. Switched the chat model, updated provider disclosures and tested the request shape with a simulated response. TypeScript, lint and 212 unit tests passed. Free credit activation and a live model response still require verification.
 
+## Groq chat
+
+Replaced the Vercel AI Gateway call with GroqCloud's GPT-OSS 20B chat endpoint. The server reads GROQ_API_KEY only at request time. Added shared request limits, Groq key redaction and a test for missing credentials. Attachments and simulated results stay outside the model request. TypeScript, lint and 213 unit tests passed using synthetic provider responses. Confirm a live reply after adding the production secret and redeploying.
+

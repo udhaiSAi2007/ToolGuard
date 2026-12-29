@@ -244,7 +244,7 @@ export default function SettingsView() {
                 {user.demo
                   ? 'This demo uses scripts. Sign in for AI chat.'
                   : modelName(gatewayModel) +
-                    ' via AI Gateway handles chat text. Attachments stay in ToolGuard. Tool actions are simulated.'}
+                    ' via Groq handles chat text. Attachments stay in ToolGuard. Tool actions are simulated.'}
               </p>
             ) : browserDemo ? (
               <p>Chat uses scripts. Ollama is available in the local app only.</p>

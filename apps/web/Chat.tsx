@@ -964,7 +964,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             {browserDemo ? (
               <small>Scripted demo</small>
             ) : cloud ? (
-              <small>{modelName(gatewayModel)} · AI Gateway</small>
+              <small>{modelName(gatewayModel)} · Groq</small>
             ) : (
               <Menu
                 label={modelName(model) + ' · Select model'}
@@ -1100,7 +1100,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
                                 : m.replyTo
                                   ? 'Regenerated · No tools rerun'
                                   : cloud
-                                    ? 'AI Gateway'
+                                    ? 'Groq'
                                     : 'Local AI'}
                           {m.generation.outputTokens > 0 &&
                             ' · ' +
@@ -1416,7 +1416,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             <p className="tg-privacy">
               <LockKeyhole size={12} />
               {cloud
-                ? 'AI Gateway receives chat text · Files stay in ToolGuard · Simulated tools'
+                ? 'Groq receives chat text · Files stay in ToolGuard · Simulated tools'
                 : model === 'demo'
                   ? browserDemo
                     ? 'Simulated tools · Resets on refresh · Use sample data only'
