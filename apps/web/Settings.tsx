@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useApp, Tabs, Toggle, Hold, Submit, download, Modal } from './Ui'
 import { tools } from '../../packages/core/types'
-import { localModels, modelName, type ModelStatus } from '../../packages/core/models'
+import { gatewayModel, localModels, modelName, type ModelStatus } from '../../packages/core/models'
 import { browserDemo, hosted } from './mode'
 export async function account(action: string, form?: unknown) {
   const res = await fetch(
@@ -243,7 +243,8 @@ export default function SettingsView() {
               <p>
                 {user.demo
                   ? 'This demo uses scripts. Sign in for AI chat.'
-                  : 'Mercury 3 via AI Gateway handles chat text. Attachments stay in ToolGuard. Tool actions are simulated.'}
+                  : modelName(gatewayModel) +
+                    ' via AI Gateway handles chat text. Attachments stay in ToolGuard. Tool actions are simulated.'}
               </p>
             ) : browserDemo ? (
               <p>Chat uses scripts. Ollama is available in the local app only.</p>

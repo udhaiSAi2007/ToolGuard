@@ -964,7 +964,7 @@ export default function Chat({ state, run, go, initialId, refresh }: Props) {
             {browserDemo ? (
               <small>Scripted demo</small>
             ) : cloud ? (
-              <small>Mercury 3 · AI Gateway</small>
+              <small>{modelName(gatewayModel)} · AI Gateway</small>
             ) : (
               <Menu
                 label={modelName(model) + ' · Select model'}

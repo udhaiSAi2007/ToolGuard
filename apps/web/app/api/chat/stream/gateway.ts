@@ -53,7 +53,7 @@ export async function gatewayReply(
     body: JSON.stringify({
       model: gatewayModel,
       messages: conversation(history, text, brief),
-      max_tokens: 768,
+      max_completion_tokens: 768,
     }),
   })
   if (!res.ok)

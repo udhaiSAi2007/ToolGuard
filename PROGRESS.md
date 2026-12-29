@@ -180,3 +180,5 @@ Added a production-only GitHub OAuth flow, private PostgreSQL schema, server-sid
 
 The production build connected to Neon and created the private schema. Verified GitHub sign-in, reopening the saved document conversation after a refresh, and previewing synthetic TXT, PDF, DOCX, CSV and JSON files on Vercel. The free AI credit balance was zero when testing ordinary chat. A real model reply remains unverified. Updated the chat status to distinguish document inspection from model generation. The attachment UI now indicates pending removal and shows exact byte counts for small files.
 
+Vercel's live catalog marked GPT-5.4 nano as eligible for free credit. Switched the chat model, updated provider disclosures and tested the request shape with a simulated response. TypeScript, lint and 212 unit tests passed. Free credit activation and a live model response still require verification.
+

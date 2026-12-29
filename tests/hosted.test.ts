@@ -44,6 +44,25 @@ it('sends at most three AI exchanges, excluding attachments and simulated action
   expect(messages).toHaveLength(8)
   expect(JSON.stringify(messages)).not.toMatch(/private|tool result|send a message|example123|first/)
 })
+it('requests bounded text completions from the selected free-credit model', async () => {
+  const send = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({
+      choices: [{ message: { content: 'Test response' } }],
+      usage: { prompt_tokens: 10, completion_tokens: 2 },
+    }),
+  )
+  vi.stubGlobal('fetch', send)
+  const req = new Request('https://example.com', { headers: { 'x-vercel-oidc-token': 'synthetic' } })
+  const reply = await gatewayReply(req, [], 'Hello', false, false, req.signal)
+  expect(reply).toMatchObject({ model: gatewayModel, answer: 'Test response', outputTokens: 2 })
+  const [url, init] = send.mock.calls[0]
+  expect(url).toBe('https://ai-gateway.vercel.sh/v1/chat/completions')
+  expect(JSON.parse(String(init.body))).toEqual({
+    model: 'openai/gpt-5.4-nano',
+    messages: conversation([], 'Hello', false),
+    max_completion_tokens: 768,
+  })
+})
 it('fails closed when the gateway has no credit and never falls back to another provider', async () => {
   const send = vi.fn(async () => new Response('', { status: 402 }))
   vi.stubGlobal('fetch', send)
