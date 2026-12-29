@@ -186,3 +186,7 @@ Vercel's live catalog marked GPT-5.4 nano as eligible for free credit. Switched 
 
 Replaced the Vercel AI Gateway call with GroqCloud's GPT-OSS 20B chat endpoint. The server reads GROQ_API_KEY only at request time. Added shared request limits, Groq key redaction and a test for missing credentials. Attachments and simulated results stay outside the model request. TypeScript, lint and 213 unit tests passed using synthetic provider responses. Confirm a live reply after adding the production secret and redeploying.
 
+## Mobile PWA
+
+Added a standalone manifest, generated PNG icons, phone navigation, safe-area spacing and install guidance. The worker caches only the public offline notice. Accounts, files and chat require connectivity. Production build and 215 unit tests passed, including worker cache and request routing tests. Physical iOS and Android installation still needs device testing.
+

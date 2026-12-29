@@ -1,0 +1,100 @@
+.phone-tabs,
+.install-app {
+  display: none;
+}
+.install-guide {
+  width: min(90vw, 380px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #131c1b;
+  color: #f2faf6;
+  line-height: 1.6;
+}
+.install-guide::backdrop {
+  background: #030809cc;
+}
+.install-guide p {
+  margin: 16px 0;
+  color: #c5d3cf;
+}
+.install-guide b {
+  color: #57f5ac;
+}
+@media (max-width: 960px) {
+  .shell,
+  .shell aside {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  body .auth-page {
+    padding-block: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-bottom));
+  }
+  .home {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-inline: max(5vw, env(safe-area-inset-left))
+      max(5vw, env(safe-area-inset-right));
+  }
+  .install-app {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    color: #57f5ac;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .intro .install-app {
+    margin-top: 10px;
+  }
+  .intro > .row {
+    flex-wrap: wrap;
+  }
+  .shell main,
+  .main-content {
+    min-height: 0;
+  }
+  .phone-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--line);
+    background: #101817;
+    flex: none;
+    padding: 4px;
+  }
+  .phone-tabs button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 54px;
+    gap: 4px;
+    border-radius: 12px;
+    color: #aebfba;
+    font-size: 11px;
+    font-weight: 550;
+    padding: 0;
+  }
+  .phone-tabs [aria-current] {
+    color: #57f5ac;
+    background: #57f5ac12;
+  }
+  .shell .topactions .magnet,
+  .shell:has(:is(input, textarea):focus) .phone-tabs {
+    display: none;
+  }
+  body :is(input, textarea, select):focus {
+    font-size: 16px !important;
+  }
+  .topbar button.icon {
+    min-width: 42px;
+    min-height: 42px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .phone-tabs {
+    display: none;
+  }
+}

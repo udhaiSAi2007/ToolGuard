@@ -1,4 +1,5 @@
 'use client'
+import { InstallButton } from '../Pwa'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -124,6 +125,7 @@ export default function Home() {
               <ArrowDown size={16} />
             </a>
           </div>
+          <InstallButton />
           <small>
             {hosted
               ? 'Sign in for AI chat and file inspection · Demo uses sample data'

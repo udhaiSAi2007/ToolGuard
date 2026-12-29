@@ -1,4 +1,5 @@
 'use client'
+import { InstallButton } from './Pwa'
 import { useState, useEffect, useRef } from 'react'
 import { motion, MotionConfig } from 'motion/react'
 import {
@@ -198,7 +199,12 @@ function Shell({
           <button
             className="icon desktop"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={() => run({ type: 'preferences', values: { collapsed: !collapsed } }).catch(() => {})}
+            onClick={() =>
+              run({
+                type: 'preferences',
+                values: { collapsed: !collapsed },
+              }).catch(() => {})
+            }
           >
             {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
@@ -286,6 +292,7 @@ function Shell({
             </div>
           ))}
         </nav>
+        <InstallButton />
         <div className="sideFoot">
           <button
             className="row"
@@ -445,6 +452,25 @@ function Shell({
               )}
             </div>
           )}
+        </div>
+        <div role="navigation" aria-label="Quick access" className="phone-tabs">
+          {(
+            [
+              ['Review Desk', 'Desk'],
+              ['Approval Queue', 'Queue'],
+              ['AI Chat', 'Chat'],
+              ['Security Events', 'Events'],
+              ['Settings', 'Settings'],
+            ] as const
+          ).map(([name, label]) => {
+            const Icon = pages.find(([title]) => title === name)![1]
+            return (
+              <button key={name} aria-current={page === name ? 'page' : undefined} onClick={() => go(name)}>
+                <Icon size={21} />
+                {label}
+              </button>
+            )
+          })}
         </div>
       </main>
       {finder && <Finder close={() => find(false)} />}
